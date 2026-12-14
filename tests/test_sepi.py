@@ -163,3 +163,31 @@ def test_lean_files_have_no_sorry_admit_or_native_decide():
         body = "\n".join(lines)
         for bad in ["sorry", "admit", "native_decide", "axiom "]:
             assert bad not in body, f"Forbidden token {bad!r} found in {lf}"
+
+
+def test_bimodal_gm_branch_dominance_and_student_t_finite_variance():
+    """Verify branch-dominance upper bound P(W_1.1) <= P_ub(W_1.1) < 1 and Student-t(3,5,10) < 1."""
+    mp.mp.dps = 25
+    d = mp.mpf("1.1")
+    f_gm = lambda w: mp.exp(-(w * w + d * d) / 2) * mp.cosh(d * w) / mp.sqrt(2 * mp.pi)
+    w0 = mp.acosh(d) / d
+    hW = -2 * mp.quad(lambda w: f_gm(w) * mp.log(f_gm(w)), [0, 4, 12], maxdegree=5)
+    ElogSp = 2 * mp.quad(
+        lambda w: f_gm(w) * mp.log(abs(d * d / mp.cosh(d * w) ** 2 - 1)),
+        [0, w0, 4, 12],
+        maxdegree=5,
+    )
+    P_ub = mp.re(mp.exp(4 * hW + 2 * ElogSp) / (2 * mp.pi * mp.e) ** 2)
+    assert mp.mpf("0.764") < P_ub < mp.mpf("0.765") < 1
+
+    for nu_int in [3, 5, 10]:
+        nu = mp.mpf(nu_int)
+        B = mp.beta(nu / 2, mp.mpf("0.5"))
+        Smax = (nu + 1) / (2 * mp.sqrt(nu))
+        def integ(a):
+            g = (mp.cos(a / 2) ** (nu - 1) + mp.sin(a / 2) ** (nu - 1)) / (2 * B)
+            return -2 * g * mp.log(g / (Smax * mp.cos(a)))
+        hS = mp.quad(integ, [0, mp.pi / 4, mp.pi / 2], maxdegree=5)
+        hW_t = ((nu + 1) / 2) * (mp.digamma((nu + 1) / 2) - mp.digamma(nu / 2)) + mp.log(mp.sqrt(nu) * B)
+        P_t = mp.re(mp.exp(2 * (hW_t + hS)) / (2 * mp.pi * mp.e) ** 2)
+        assert P_t < 1, f"Student-t({nu_int}) failed: P={P_t}"

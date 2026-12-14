@@ -401,9 +401,9 @@ def cert_arb_parametric_families() -> None:
         assert P_gam < arb(1)
         print(f"  Gamma(k={k_int}): P = {P_gam}")
 
-    # Student-t(nu) via exact zero-singularity substitution s = S_max * sin(alpha) on [0, pi/2]:
-    # Split at alpha_0 = (1 - 1/10000)*pi/2: analytic acb.integral on [0, alpha_0] + explicit tail on [alpha_0, pi/2]
-    for num, den, expect_gt1 in [(11, 10, True), (23, 20, False), (2, 1, False), (3, 1, False)]:
+    # Student-t(nu) via trigonometric fold substitution s = S_max * sin(beta) on [0, pi/2]:
+    # Split off [0, a_lo] and [a_cut, pi/2] with explicit monotone/analytic endpoint enclosures
+    for num, den, expect_gt1 in [(11, 10, True), (23, 20, False), (2, 1, False), (3, 1, False), (5, 1, False), (10, 1, False)]:
         nu = arb(num) / arb(den)
         cnu = acb(nu)
         B = (nu / arb(2)).gamma() * (arb(1) / arb(2)).gamma() / ((nu + arb(1)) / arb(2)).gamma()
@@ -450,6 +450,103 @@ def cert_arb_parametric_families() -> None:
     print("[CERT 6 - Arb] All parametric Score-Entropy Product certificates PASS")
 
 
+
+def cert_arb_bimodal_gaussian_mixture(d_frac: Fraction) -> None:
+    """
+    Rigorous FLINT-Arb/Acb certificate that the non-log-concave bimodal symmetric
+    Gaussian mixture W_d = B*d + G (d > 1) satisfies P(W_d) <= P_ub(W_d) < 1, where
+      P_ub(W_d) = exp(4*h(W_d) + 2*E[log|S_d'(W_d)|]) / (2*pi*e)^2
+    via the two-line branch-dominance upper bound h(S_d(W_d)) <= h(W_d) + E[log|S_d'(W_d)|].
+    """
+    assert d_frac > 1
+    d = arb_from_frac(d_frac)
+    cd = acb(d)
+    inv_sqrt2pi = arb(1) / (arb(2) * arb.pi()).sqrt()
+    cinv_sqrt2pi = acb(inv_sqrt2pi)
+    e1 = arb(1).exp()
+    twopie_sq = (arb(2) * arb.pi() * e1) ** 2
+
+    def f_acb(w: acb) -> acb:
+        return cinv_sqrt2pi * (-(w * w + cd * cd) / acb(2)).exp() * (cd * w).cosh()
+
+    def f_arb(w: arb) -> arb:
+        return inv_sqrt2pi * (-(w * w + d * d) / arb(2)).exp() * (d * w).cosh()
+
+    # 1) Differential entropy h(W_d) = -2 * int_0^inf f_d(w) log f_d(w) dw
+    L_int = 12
+    L = arb(L_int)
+    U = L - d
+    assert U > arb(4)
+
+    def int_h(w: acb, analytic: bool) -> acb:
+        fw = f_acb(w)
+        return -acb(2) * fw * fw.log()
+
+    h_main = (
+        acb.integral(int_h, acb(0), acb(4)).real
+        + acb.integral(int_h, acb(4), acb(L)).real
+    )
+    # Tail on [L, inf): f_d(w) <= inv_sqrt2pi * exp(-(w-d)^2/2) < 1/e
+    tail_h_hi = (
+        arb(2) * inv_sqrt2pi
+        * ((U + arb(1) / U) / arb(2) + (arb(2) * arb.pi()).log() / (arb(2) * U))
+        * (-(U * U) / arb(2)).exp()
+    )
+    hW = h_main + arb_enclose_pair(arb(0), tail_h_hi)
+
+    # 2) E[log|S_d'(W_d)|] = 2 * int_0^inf f_d(w) log|d^2 sech^2(dw) - 1| dw
+    # Unique positive zero w0 = arcosh(d) / d = log(d + sqrt(d^2 - 1)) / d
+    w0 = (d + (d * d - arb(1)).sqrt()).log() / d
+    delta = arb_from_frac(Fraction(1, 10000))
+    w_lo = w0 - delta
+    w_hi = w0 + delta
+    assert w_lo > arb(0) and w_hi < L
+
+    def int_pos(w: acb, analytic: bool) -> acb:
+        ch = (cd * w).cosh()
+        sp = (cd * cd) / (ch * ch) - acb(1)
+        return acb(2) * f_acb(w) * sp.log()
+
+    def int_neg(w: acb, analytic: bool) -> acb:
+        ch = (cd * w).cosh()
+        sp_abs = acb(1) - (cd * cd) / (ch * ch)
+        return acb(2) * f_acb(w) * sp_abs.log()
+
+    I_left = acb.integral(int_pos, acb(0), acb(w_lo)).real
+    I_right = (
+        acb.integral(int_neg, acb(w_hi), acb(4)).real
+        + acb.integral(int_neg, acb(4), acb(L)).real
+    )
+
+    # Singularity enclosure on [w0 - delta, w0 + delta]:
+    # S_d'(w) is strictly decreasing with |S_d''(w)| = 2 d^3 sech^2(dw) tanh(dw)
+    # By MVT: m1 |w - w0| <= |S_d'(w)| <= M1 |w - w0| < 1 on [w_lo, w_hi]
+    W_sing = arb_enclose_pair(w_lo, w_hi)
+    f_sing = f_arb(W_sing)
+    ch_s = (d * W_sing).cosh()
+    slope_s = arb(2) * (d ** 3) * (d * W_sing).tanh() / (ch_s * ch_s)
+    m1 = arb(slope_s.lower())
+    M1 = arb(slope_s.upper())
+    f_min = arb(f_sing.lower())
+    f_max = arb(f_sing.upper())
+    assert m1 > arb(0) and M1 * delta < arb(1) and f_min > arb(0)
+    # int_{w0-delta}^{w0+delta} log(c |w - w0|) dw = 2 * delta * (log(c * delta) - 1) < 0
+    I_sing_lo = arb(4) * f_max * delta * ((m1 * delta).log() - arb(1))
+    I_sing_hi = arb(4) * f_min * delta * ((M1 * delta).log() - arb(1))
+    assert I_sing_lo <= I_sing_hi < arb(0)
+    I_sing = arb_enclose_pair(I_sing_lo, I_sing_hi)
+
+    # Tail on [L, inf): log(1 - d^2 sech^2(dL)) <= log|S_d'(w)| <= 0
+    chL = (d * L).cosh()
+    log_sp_L = (arb(1) - (d * d) / (chL * chL)).log()
+    mass_tail_hi = arb(2) * inv_sqrt2pi * (-(U * U) / arb(2)).exp() / U
+    I_tail = arb_enclose_pair(mass_tail_hi * log_sp_L, arb(0))
+
+    ElogSp = I_left + I_sing + I_right + I_tail
+    P_ub = (arb(4) * hW + arb(2) * ElogSp).exp() / twopie_sq
+    assert P_ub < arb(1), f"Bimodal GM cert failed at d={d_frac}: P_ub={P_ub}"
+    print(f"[CERT 7 - Arb] Bimodal Gaussian mixture d={d_frac} (>1, non-log-concave): P(W_d) <= P_ub = {P_ub} < 1 (PASS)")
+
 def main() -> None:
     counts = audit_self_ast()
     print(f"AST_ZERO_FLOAT_AUDIT: {counts} PASS")
@@ -462,6 +559,7 @@ def main() -> None:
     cert_arb_exponential_ramp(Fraction(1, 10), 100)
     cert_arb_exponential_ramp(Fraction(1, 10), 200)
     cert_arb_parametric_families()
+    cert_arb_bimodal_gaussian_mixture(Fraction(11, 10))
     print("ZERO_FLOAT_ALL_PASS")
 
 

@@ -83,14 +83,15 @@ ax2.plot(nus, P_ts, color="#7a1f5c", lw=2.2, label="Student-$t(\\nu)$ ($\\nu \\g
 ax2.scatter([1.0], [np.pi**2 / np.e**2], color="#c0392b", s=50, zorder=5,
             label="Cauchy ($\\nu=1$): $\\pi^2/e^2 \\approx 1.3357$")
 ax2.scatter([1.121024788], [1.0], color="#1f4e79", s=45, zorder=5)
-ax2.axvspan(2.0, 10.0, color="#d6eaf8", alpha=0.35, label="Finite variance ($\\nu > 2$): SEPI fails")
+ax2.axvspan(2.0, 10.0, color="#d6eaf8", alpha=0.35, label="Finite variance ($\\nu > 2$; cert. $\\nu=3,5,10$)")
+ax2.scatter([3.0, 5.0, 10.0], [P_t_fast(3.0), P_t_fast(5.0), P_t_fast(10.0)], color="#1f4e79", marker="D", s=34, zorder=6)
 ax2.annotate("$\\nu_* \\approx 1.1210$", xy=(1.121, 1.0), xytext=(2.15, 1.12),
              arrowprops=dict(arrowstyle="->", color="#1f4e79", lw=0.9), fontsize=8.8)
 ax2.set_xlim(0.9, 10.0)
 ax2.set_ylim(0.30, 1.45)
 ax2.set_xlabel("Degrees of freedom $\\nu$")
 ax2.set_ylabel("Score-entropy product $P(t_\\nu)$")
-ax2.set_title("(b) Non-log-concave Student-$t(\\nu)$ and Cauchy duality")
+ax2.set_title("(b) Non-log-concave Student-$t(\\nu)$ family")
 ax2.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=8.3)
 ax2.grid(alpha=0.25, lw=0.6)
 
@@ -170,11 +171,11 @@ for K in Ks:
 ax2.axhline(0.0, color="#333333", ls="--", lw=1.0)
 ax2.semilogx(Ks, gaps_u, color="#2c7a4b", lw=2.2, label="Uniform cube $W \\sim \\mathrm{Unif}([-1,1]^n)$, $\\varepsilon=0.1$")
 ax2.scatter([100, 1000], [-3.56479, -4.34593], color="#c0392b", s=45, zorder=5,
-            label="Certified Arb/Q points ($K=100, 1000$)")
+            label="Certified Arb/Q points ($m=100, 1000$)")
 ax2.fill_between(Ks, gaps_u, 0, where=[v < 0 for v in gaps_u], color="#abebc6", alpha=0.45)
-ax2.set_xlabel("Number of ramp quantization bins $K$ (log scale)")
+ax2.set_xlabel("Number of ramp quantization bins $m$ (log scale)")
 ax2.set_ylabel("SEPI gap $(\\mathrm{LHS} - \\mathrm{RHS}) \\times 10^3$")
-ax2.set_title("(b) Uniform cube $K$-bin ramp witness (all $n \\geq 1$)")
+ax2.set_title("(b) Uniform cube $m$-bin ramp witness (all $n \\geq 1$)")
 ax2.legend(loc="upper right", frameon=True, framealpha=0.92, fontsize=8.3)
 ax2.grid(alpha=0.25, lw=0.6)
 

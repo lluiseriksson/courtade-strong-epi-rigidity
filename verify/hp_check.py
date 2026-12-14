@@ -136,6 +136,10 @@ def check_score_entropy_families_50dps():
     nu_star = mp.re(mp.findroot(lambda u: P_t(u) - 1, (mp.mpf("1.11"), mp.mpf("1.14")), solver="ridder"))
     assert mp.mpf("1.121") < nu_star < mp.mpf("1.122")
     print(f"[HP 6] Student-t critical nu_* = {mp.nstr(nu_star, 30)}")
+    for nu_int in [3, 5, 10]:
+        p_val = P_t(mp.mpf(nu_int))
+        assert p_val < 1
+        print(f"       Student-t(nu={nu_int}): P = {mp.nstr(p_val, 15)} < 1")
 
     # Symmetric Gaussian mixture at d=1.0 (log-concavity boundary) and d_* (fast Newton preimages at 25 dps)
     def f_gm(w, d):
@@ -210,6 +214,19 @@ def check_score_entropy_families_50dps():
             h2 = -2 * mp.quad(lambda sv: g_S(sv) * mp.log(g_S(sv)), [Sm, Sm + 1, Sm + 6, Sm + 12], maxdegree=5)
             return mp.re(mp.exp(2 * (hW + h1 + h2)) / (2 * mp.pi * mp.e) ** 2)
 
+        # Cross-check bimodal d = 1.1: exact P(W_1.1) <= P_ub(W_1.1) < 1
+        d11 = mp.mpf("1.1")
+        P11_exact = P_gm_gt1(d11)
+        w0_11 = mp.acosh(d11) / d11
+        hW_11 = -2 * mp.quad(lambda w: f_gm(w, d11) * mp.log(f_gm(w, d11)), [0, 4, 12], maxdegree=6)
+        ElogSp_11 = 2 * mp.quad(
+            lambda w: f_gm(w, d11) * mp.log(abs(d11 * d11 / mp.cosh(d11 * w) ** 2 - 1)),
+            [0, w0_11, 4, 12],
+            maxdegree=6,
+        )
+        P11_ub = mp.re(mp.exp(4 * hW_11 + 2 * ElogSp_11) / (2 * mp.pi * mp.e) ** 2)
+        assert P11_exact < P11_ub < 1
+        print(f"[HP 7b] Bimodal GM d=1.1: P_exact={mp.nstr(P11_exact,12)} <= P_ub={mp.nstr(P11_ub,12)} < 1")
         P145 = P_gm_gt1(mp.mpf("1.45"))
         P150 = P_gm_gt1(mp.mpf("1.50"))
         assert P145 < 1 < P150
