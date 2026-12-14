@@ -1,0 +1,21 @@
+import CourtadeSEPI.Basic
+
+#print axioms CourtadeSEPI.sumOdd_eq_sq
+#print axioms CourtadeSEPI.uniform_cube_prob_conservation
+#print axioms CourtadeSEPI.two_mul_sumUpTo
+#print axioms CourtadeSEPI.mutual_info_central_bin_cancel
+#print axioms CourtadeSEPI.santalo_deficit_nonneg
+#print axioms CourtadeSEPI.santalo_deficit_eq_zero_iff
+#print axioms CourtadeSEPI.gaussian_rigidity_sandwich
+#print axioms CourtadeSEPI.laplace_cauchy_schwarz_saturation
+#print axioms CourtadeSEPI.laplace_leading_deficit_strict
+#print axioms CourtadeSEPI.logistic_cauchy_reciprocal_id
+#print axioms CourtadeSEPI.logistic_lt_three_quarters_lt_one
+#print axioms CourtadeSEPI.cauchy_gt_four_thirds_gt_one
+#print axioms CourtadeSEPI.tensorization_exponent_invariance
+#print axioms CourtadeSEPI.affine_invariance_cancellation
+#print axioms CourtadeSEPI.bernoulli_shell_bound
+#print axioms CourtadeSEPI.tubular_volume_nonneg
+#print axioms CourtadeSEPI.uniform_cube_witness_margin
+#print axioms CourtadeSEPI.laplace_witness_margin
+#print axioms CourtadeSEPI.exponential_witness_margin

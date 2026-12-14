@@ -1,0 +1,7 @@
+name = "CourtadeSEPI"
+version = "0.1.0"
+defaultTargets = ["CourtadeSEPI"]
+
+[[lean_lib]]
+name = "CourtadeSEPI"
+moreLeanArgs = ["-DwarningAsError=true"]

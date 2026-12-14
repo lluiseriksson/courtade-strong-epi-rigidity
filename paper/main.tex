@@ -1,0 +1,694 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Tr}{\mathrm{Tr}}
+\newcommand{\mmse}{\mathrm{mmse}}
+\newcommand{\sgn}{\mathrm{sgn}}
+\newcommand{\Unif}{\mathrm{Unif}}
+\newcommand{\Exp}{\mathrm{Exp}}
+\newcommand{\Lap}{\mathrm{Laplace}}
+\newcommand{\dom}{\mathrm{dom}}
+\newcommand{\intr}{\mathrm{int}}
+\newcommand{\supp}{\mathrm{supp}}
+\newcommand{\dif}{\,\mathrm{d}}
+
+\title{\textbf{Gaussian Rigidity and Complete Refutation of Courtade's Strong Entropy Power Inequality for Non-Gaussian Noise}}
+\author{Llu\'is Eriksson}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In his landmark work on the Strong Entropy Power Inequality (arXiv:1602.03033, 2016; \emph{IEEE Trans.\ Inf.\ Theory} \textbf{64}(4), 2018), Thomas A.\ Courtade proved that for independent $n$-dimensional random vectors $X$ and $W$ with $W$ Gaussian and any Markov chain $X \to (X+W) \to V$,
+\[
+  N(X+W)\,e^{-\frac{2}{n}I(X;V)} \;\ge\; N(X)\,e^{-\frac{2}{n}I(X+W;V)} + N(W),
+\]
+where $N(U) = (2\pi e)^{-1}\exp(\frac{2}{n}h(U))$ is the entropy power, and posed the open problem of determining whether this inequality persists when the noise distribution $W$ is non-Gaussian. We resolve this problem across all dimensions $n \ge 1$ by establishing a sharp structural obstruction and an exact Gaussian rigidity theorem.
+
+First, for any noise vector $W$ on $\R^n$ with finite second moment and finite Fisher information $J(W) < \infty$, we prove a universal \emph{Score Rate-Distortion Obstruction}: satisfaction of Courtade's Strong EPI implies that for every $\delta > 0$ and standard Gaussian $Z \perp W$, $N(W)\,N(S(W) + \sqrt{\delta}\,Z) \ge 1$, where $S(w) = \nabla \log f_W(w)$ is the score vector. Letting $\delta \to 0^+$ forces $N(W)\,N(S(W)) \ge 1$ whenever $S(W)$ has a Lebesgue density, and immediately refutes the inequality whenever $S(W)$ has a singular or atomic component (including Laplace distributions). Second, extending the inverse logarithmic Sobolev inequality of Artstein-Avidan, Klartag, Sch\"utt, and Werner (2012) beyond $C^2$ regularity via a three-line Kullback-Leibler, Fenchel-Young, and functional Blaschke-Santal\'o argument, we establish the \emph{Score-Entropy Santal\'o Inequality} $N(W)\,N(S(W)) \le 1$ for every log-concave density $f_W = e^{-V}$ on $\R^n$, accompanied by an exact three-term nonnegative deficit identity whose equality holds if and only if $W$ is non-degenerate Gaussian.
+
+Combining these two opposing bounds yields complete \emph{Gaussian rigidity}: among all log-concave random vectors $W$ in $\R^n$ ($n \ge 1$) with finite Fisher information, $W$ satisfies Courtade's Strong EPI if and only if $W$ is non-degenerate Gaussian. In the infinite-Fisher regime, a \emph{Boundary-Shell Sufficient-Statistic Quantizer} theorem proves that every uniform measure on an arbitrary (not necessarily symmetric) convex body $K \subset \R^n$ and every product exponential distribution also violates Courtade's Strong EPI in all dimensions $n \ge 1$. We furnish explicit certified counterexamples across all $n \ge 1$ (including a finite closed-form uniform-cube witness verified in pure rational arithmetic, a Laplace-Gaussian binary-sign witness, and an exponential-ramp witness) and map the sharp non-log-concave boundary of the score-entropy functional, uncovering an exact reciprocal duality between the logistic law ($P = e^2/\pi^2 < 1$) and the Cauchy law ($P = \pi^2/e^2 > 1$), together with exact critical thresholds $\nu_* \approx 1.121025$ for Student-$t(\nu)$ (refuting all finite-variance $\nu > 2$) and $d_* \approx 1.494630$ for symmetric bimodal Gaussian mixtures. All finite-precision certificates are verified independently through zero-float exact rational and FLINT-Arb ball arithmetic, 50-digit \texttt{mpmath} checks, adversarial \texttt{pytest} controls, and pure \texttt{Init}-only Lean~4.36.0 proofs.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Background and Courtade's Open Problem}
+
+For an $\R^n$-valued random vector $U$ admitting a Lebesgue density $f_U$ with well-defined differential entropy $h(U) = -\int_{\R^n} f_U(x)\log f_U(x)\dif x \in (-\infty,\infty)$ (using natural logarithms throughout), the normalized \emph{entropy power} of $U$ is
+\begin{equation}\label{eq:ep-def}
+  N(U) \;:=\; \frac{1}{2\pi e}\,\exp\!\left(\frac{2}{n}\,h(U)\right),
+\end{equation}
+calibrated so that $N(\mathcal{N}(\mu,\Sigma)) = (\det\Sigma)^{1/n}$. Shannon's classical Entropy Power Inequality (EPI) \cite{Shannon1948,Stam1959} asserts that $N(X+W) \ge N(X) + N(W)$ for all independent random vectors $X, W$ in $\R^n$, with equality if and only if $X$ and $W$ are Gaussian with proportional covariance matrices.
+
+In his influential 2016 preprint and 2018 paper \emph{A Strong Entropy Power Inequality} \cite{Courtade2018}, Thomas A.\ Courtade established a far-reaching strengthening of the EPI when the additive noise $W$ is Gaussian. Dividing both sides of Courtade's inequality \cite[Theorem~1, Eq.~(4)]{Courtade2018} by the constant $2\pi e$ converts base-$2$ entropy powers to the equivalent natural-logarithm form:
+
+\begin{theorem}[Courtade {\cite[Theorem~1]{Courtade2018}}]\label{thm:courtade}
+Let $X$ and $W$ be independent $\R^n$-valued random vectors with $W \sim \mathcal{N}(\mu, \Sigma)$ non-degenerate Gaussian. Then for every random variable $V$ forming a Markov chain $X \to (X+W) \to V$,
+\begin{equation}\label{eq:SEPI}
+  N(X+W)\,e^{-\frac{2}{n} I(X;V)} \;\ge\; N(X)\,e^{-\frac{2}{n} I(X+W;V)} + N(W).
+\end{equation}
+\end{theorem}
+
+As shown in \cite{Courtade2018}, inequality~\eqref{eq:SEPI} implies Costa's EPI \cite{Costa1985} and its commuting vector generalization, yields a sharp reverse EPI improving Stam's uncertainty principle \cite{Stam1959} and Gross's logarithmic Sobolev inequality \cite{Carlen1991}, strengthens Madiman's submodularity inequality for sums \cite{Madiman2008}, and provides a concise converse for the two-encoder quadratic Gaussian source coding problem.
+
+Immediately after stating Theorem~\ref{thm:courtade}, Courtade raised the natural structural question of whether the Gaussianity assumption on the additive noise $W$ can be removed \cite[Section~II, p.~2175]{Courtade2018}:
+\begin{quote}
+\emph{``It is tempting to conjecture that \eqref{eq:SEPI} holds when the distribution of $W$ is unconstrained, however we suspect this is not true (but no counterexample was immediately apparent).''}
+\end{quote}
+Unlike the vector generalization of Costa's EPI, whose non-commuting matrix failure was resolved by Courtade, Han, and Wu \cite{CourtadeHanWu2018}, the validity of the Strong EPI~\eqref{eq:SEPI} for non-Gaussian noise $W$ has remained open since 2016, even in dimension $n = 1$.
+
+\subsection{Main Results}
+
+We say that a random vector $W$ in $\R^n$ with density $f_W$ and finite differential entropy \emph{satisfies Courtade's Strong EPI} if \eqref{eq:SEPI} holds for every independent $\R^n$-valued random vector $X$ having a density with finite differential entropy and every auxiliary random variable $V$ satisfying the Markov chain $X \to (X+W) \to V$. Note immediately that this property is invariant under invertible affine transformations $W \mapsto AW + b$ ($A \in \mathrm{GL}_n(\R)$, $b \in \R^n$), since both sides of \eqref{eq:SEPI} scale by $|\det A|^{2/n}$ while mutual informations are invariant, and invariant under i.i.d.\ tensorization from dimension $1$ to any dimension $n \ge 1$ (Proposition~\ref{prop:invariance}).
+
+For a density $f_W \in W^{1,1}(\R^n)$ with weak gradient $\nabla f_W$, define the \emph{score vector} $S(w) := (\nabla f_W(w)/f_W(w))\,\mathbf{1}_{\{f_W(w)>0\}}$ and the scalar \emph{Fisher information} $J(W) := \E[\|S(W)\|^2] \in [0,\infty]$. Our first main result extracts a universal rate-distortion obstruction from \eqref{eq:SEPI} by testing $W$ against infinitesimal Gaussian inputs $X_\sigma = \sigma G$ and smooth noisy observations of the score vector.
+
+\begin{theorem}[Score Rate-Distortion Obstruction and $\delta$-Invariant Lower Bound]\label{thm:obstruction}
+Let $W$ be an $\R^n$-valued random vector ($n \ge 1$) with density $f_W \in W^{1,1}(\R^n)$, finite differential entropy $h(W) \in \R$, finite second moment $\E[\|W\|^2] < \infty$, and finite Fisher information $J(W) < \infty$. Suppose $W$ satisfies Courtade's Strong EPI~\eqref{eq:SEPI}. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Score Rate-Distortion Lower Bound)} For every $\phi \in C_c^\infty(\R^n;\R^n)$ and every $\delta > 0$, letting $V_0 = \phi(W) + \sqrt{\delta}\,Z$ with $Z \sim \mathcal{N}(0, I_n)$ independent of $W$,
+  \begin{equation}\label{eq:score-rd}
+    \frac{1}{n}\,N(W)\,\E\!\left[\bigl\|S(W) - \E[S(W)\mid V_0]\bigr\|^2\right] \;\ge\; e^{-\frac{2}{n} I(W; V_0)}.
+  \end{equation}
+  \item \emph{($\delta$-Invariant Score-Entropy Power Lower Bound)} For every $\delta > 0$ and standard Gaussian $Z \sim \mathcal{N}(0,I_n)$ independent of $W$,
+  \begin{equation}\label{eq:delta-inv}
+    N(W)\,N\bigl(S(W) + \sqrt{\delta}\,Z\bigr) \;\ge\; 1.
+  \end{equation}
+  \item \emph{(High-Rate Limit and Singular-Score Refutation)} The score vector $S(W)$ must be absolutely continuous with respect to Lebesgue measure on $\R^n$ with finite differential entropy $h(S(W)) \in (-\infty,\infty)$, and must satisfy
+  \begin{equation}\label{eq:score-lower}
+    P(W) \;:=\; N(W)\,N\bigl(S(W)\bigr) \;\ge\; 1 \quad \Longleftrightarrow \quad h(W) + h\bigl(S(W)\bigr) \;\ge\; n\log(2\pi e).
+  \end{equation}
+  In particular, any $W$ with $J(W) < \infty$ whose score $S(W)$ has a singular or atomic component (such as any product Laplace distribution) violates Courtade's Strong EPI~\eqref{eq:SEPI}.
+\end{enumerate}
+\end{theorem}
+
+The striking feature of \eqref{eq:delta-inv} is that the noise variance $\delta > 0$ cancels identically when the suboptimal estimator $\widehat{S} = \phi_m(W) + \sqrt{\delta}\,Z$ is substituted into \eqref{eq:score-rd} and $\phi_m \to S$ in $L^2(f_W)$, bypassing any a priori assumption that $S(W)$ possesses a density.
+
+Our second main result proves the exact \emph{opposite} inequality for every log-concave random vector in every dimension $n \ge 1$. For $C^2$ strictly convex potentials $V$, the resulting upper bound is equivalent to the inverse logarithmic Sobolev inequality of Artstein-Avidan, Klartag, Sch\"utt, and Werner \cite[Theorem~1]{AKSW2012} via the Jacobian identity $h(\nabla V(W)) = h(W) + \E[\log\det\nabla^2 V(W)]$. Our proof replaces $C^2$ Hessian determinants with a three-line argument combining Gibbs's Kullback-Leibler nonnegativity, Fenchel-Young equality, radial integration by parts, and the functional Blaschke-Santal\'o inequality \cite{Ball1988,AKM2004,FradeliziMeyer2007,Lehec2009}, requiring no $C^2$ regularity, accommodating convex supports with boundary, and exposing an exact three-term nonnegative deficit decomposition.
+
+\begin{theorem}[Score-Entropy Santal\'o Inequality with Exact Deficit Identity]\label{thm:santalo}
+Let $W$ be a log-concave random vector in $\R^n$ ($n \ge 1$) with density $f_W = e^{-V}$, where $V : \R^n \to (-\infty,\infty]$ is proper, lower semicontinuous, and convex with $\int_{\R^n} e^{-V(x)}\dif x = 1$. Assume without loss of generality that $\E[W] = 0$, let $\Omega = \intr(\dom\,V)$, and suppose $\E[\|W\|\,\|\nabla V(W)\|] < \infty$ (which holds automatically whenever $J(W) < \infty$). Denote by $V^*(y) = \sup_{x \in \R^n}(\langle x, y \rangle - V(x))$ the Legendre dual of $V$, by $Z^* = \int_{\R^n} e^{-V^*(y)}\dif y \in (0, (2\pi)^n]$ its partition function, and by $Q_{V^*}$ the dual probability law with density $q_{V^*}(y) = e^{-V^*(y)}/Z^*$. Define the radial boundary flux
+\begin{equation}\label{eq:bflux}
+  \mathcal{B}(f_W) \;:=\; \int_{S^{n-1}} \lim_{R \to r_0(u)^-} R^n\,e^{-V(Ru)}\dif\mathcal{H}^{n-1}(u) \;\ge\; 0,
+\end{equation}
+where $r_0(u) = \sup\{r > 0 : r u \in \Omega\} \in (0,\infty]$.
+\begin{enumerate}[label=(\alph*)]
+  \item If the score $S(W) = -\nabla V(W)$ is absolutely continuous with respect to Lebesgue measure on $\R^n$, then $h(S(W)) \in [-\infty, \infty)$ is well-defined and satisfies the exact nonnegative deficit identity
+  \begin{equation}\label{eq:deficit-id}
+    n\log(2\pi e) - h(W) - h\bigl(S(W)\bigr)
+    \;=\; D\bigl(P_{-S(W)} \,\|\, Q_{V^*}\bigr) + \log\frac{(2\pi)^n}{Z^*} + \mathcal{B}(f_W) \;\ge\; 0.
+  \end{equation}
+  In particular, $P(W) = N(W)\,N(S(W)) \le 1$, with equality if and only if $W$ is a non-degenerate Gaussian random vector.
+  \item If $S(W)$ is not absolutely continuous on $\R^n$, then setting $N(S(W)) := 0$ yields $P(W) = 0 < 1$ strictly.
+\end{enumerate}
+\end{theorem}
+
+Putting Theorems~\ref{thm:courtade}, \ref{thm:obstruction}, and \ref{thm:santalo} back to back produces an immediate two-sided squeeze $1 \le P(W) \le 1$, establishing complete Gaussian rigidity for finite-Fisher log-concave noise. To address the canonical infinite-Fisher log-concave laws (uniform measures on convex bodies and exponential laws), we also prove a geometric sufficient-statistic obstruction that does not require finite Fisher information.
+
+\begin{theorem}[Complete Gaussian Rigidity and Infinite-Fisher Convex-Body / Exponential Refutation]\label{thm:rigidity}
+Let $n \ge 1$.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Complete Finite-Fisher Log-Concave Classification)} Let $W$ be a log-concave random vector in $\R^n$ with finite Fisher information $J(W) < \infty$. Then $W$ satisfies Courtade's Strong EPI~\eqref{eq:SEPI} if and only if $W$ is a non-degenerate Gaussian random vector.
+  \item \emph{(Universal Convex-Body Uniform Refutation)} For every compact convex body $K \subset \R^n$ with nonempty interior (not necessarily symmetric), the uniform distribution $W \sim \Unif(K)$ violates Courtade's Strong EPI~\eqref{eq:SEPI}.
+  \item \emph{(Product Exponential Refutation)} For every $\lambda_1,\dots,\lambda_n > 0$ and every invertible affine map $A \in \mathrm{GL}_n(\R)$, $b \in \R^n$, the affine product exponential vector $W = A(\Exp(\lambda_1)\otimes \dots \otimes \Exp(\lambda_n)) + b$ violates Courtade's Strong EPI~\eqref{eq:SEPI}.
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:rigidity} resolves Courtade's open problem decisively across all dimensions $n \ge 1$: not only does \eqref{eq:SEPI} fail for non-Gaussian noise, Gaussianity is in fact \emph{necessary and sufficient} within the entire class of finite-Fisher log-concave noise laws, and fails across all uniform convex bodies and product exponentials as well.
+
+To make the refutation completely concrete and machine-checkable, Theorem~\ref{thm:witnesses} packages three explicit counterexample families valid in every dimension $n \ge 1$ via i.i.d.\ tensorization.
+
+\begin{theorem}[Explicit Certified Counterexamples in All Dimensions $n \ge 1$]\label{thm:witnesses}
+For every dimension $n \ge 1$, Courtade's Strong EPI~\eqref{eq:SEPI} is violated by each of the following explicit triples $(\mathbf{X}, \mathbf{W}, \mathbf{V}) = ((X_i)_{i=1}^n, (W_i)_{i=1}^n, (V_i)_{i=1}^n)$ of i.i.d.\ coordinates:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Elementary Closed-Form Uniform Cube Witness)} Let $W_i \sim \Unif([-1,1])$ and $X_i \sim \Unif([-\varepsilon,\varepsilon])$ with $\varepsilon = 1/10$, and let $V_i \in \{0\} \cup \{L_0,\dots,L_{K-1}\} \cup \{R_0,\dots,R_{K-1}\}$ be the $(2K+1)$-bin boundary-ramp quantizer partitioning $[-1-\varepsilon, -1+\varepsilon]$ and $[1-\varepsilon, 1+\varepsilon]$ into $K$ equal bins each and merging $[-1+\varepsilon, 1-\varepsilon]$ into a single central bin $0$. Every term in \eqref{eq:SEPI} is a finite elementary sum, and in raw entropy power units $(2\pi e)\,N(\cdot)$:
+  \begin{align*}
+    K = 100:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.00356479145666056486\dots \;>\; 3.56 \times 10^{-3} \;>\; 0, \\
+    K = 1000:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.00434592964318371063\dots \;>\; 4.34 \times 10^{-3} \;>\; 0.
+  \end{align*}
+  \item \emph{(Laplace-Gaussian Binary-Sign Witness)} Let $W_i \sim \Lap(1)$ with density $\frac{1}{2}e^{-|w|}$, $X_i \sim \mathcal{N}(0,\sigma^2)$, and $V_i = \sgn(X_i + W_i) \in \{-1,+1\}$. Because the Laplace law saturates the Cauchy-Schwarz inequality $J(W_1) - 4f_{W_1}(0)^2 = 1 - 4(\frac{1}{2})^2 = 0$, the raw entropy power gap satisfies
+  \begin{equation}\label{eq:laplace-asymp}
+    \lim_{\sigma \to 0^+} \frac{\mathrm{LHS}(\sigma) - \mathrm{RHS}(\sigma)}{\sigma^2} \;=\; -\frac{\pi e}{2} \;\approx\; -4.26986711 < 0,
+  \end{equation}
+  and at $\sigma = 1/10$ and $\sigma = 1/5$ we obtain certified gaps
+  \begin{align*}
+    \sigma = 1/10:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.0223859959\dots \;>\; 2.23 \times 10^{-2} \;>\; 0, \\
+    \sigma = 1/5:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.0350989695\dots \;>\; 3.50 \times 10^{-2} \;>\; 0.
+  \end{align*}
+  \item \emph{(Exponential Ramp Witness)} Let $W_i \sim \Exp(1)$, $X_i \sim \Unif([0,\varepsilon])$ with $\varepsilon = 1/10$, and let $V_i$ be the $(M+1)$-bin quantizer partitioning $[0,\varepsilon]$ into $M$ equal bins and merging $(\varepsilon,\infty)$ into $0$. At $M = 100$ and $M = 200$,
+  \begin{align*}
+    M = 100:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.00077426\dots \;>\; 7.7 \times 10^{-4} \;>\; 0, \\
+    M = 200:\quad & \mathrm{RHS} - \mathrm{LHS} \;=\; 0.00230434\dots \;>\; 2.3 \times 10^{-3} \;>\; 0.
+  \end{align*}
+\end{enumerate}
+\end{theorem}
+
+Finally, we investigate the exact reach of the Score-Entropy Santal\'o inequality and the obstruction $P(W) < 1$ \emph{outside} the log-concave class.
+
+\begin{theorem}[Beyond Log-Concavity: Logistic-Cauchy Reciprocal Duality and Sharp Thresholds]\label{thm:nonlc}
+The normalized score-entropy product $P(W) = N(W)\,N(S(W))$ satisfies the following exact evaluations and phase transitions:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Exact Logistic-Cauchy Reciprocal Duality)} For the standard logistic law $f_{\mathrm{Log}}(w) = e^{-w}/(1+e^{-w})^2$ (smooth, strictly log-concave) and the standard Cauchy law $f_{\mathrm{Cau}}(w) = (\pi(1+w^2))^{-1}$ (heavy-tailed, non-log-concave),
+  \begin{equation}\label{eq:duality}
+    P(\mathrm{Logistic}) \;=\; \frac{e^2}{\pi^2} \;\approx\; 0.74866791 \;<\; 1 \;<\; 1.33570571 \;\approx\; \frac{\pi^2}{e^2} \;=\; P(\mathrm{Cauchy}),
+  \end{equation}
+  so $P(\mathrm{Logistic})\,P(\mathrm{Cauchy}) = 1$. In particular, the Score-Entropy Santal\'o bound $P(W) \le 1$ fails without log-concavity.
+  \item \emph{(Student-$t(\nu)$ Transition)} For every $\nu \ge 1$, the score-entropy of Student-$t(\nu)$ admits the zero-singularity trigonometric representation~\eqref{eq:student-trig}. The curve $\nu \mapsto P(t_\nu)$ crosses $1$ at the unique critical threshold
+  \[
+    \nu_* \;=\; 1.1210247881671364\dots \in \bigl(\tfrac{11}{10}, \tfrac{23}{20}\bigr),
+  \]
+  satisfies $P(t_\nu) < 1$ for all $\nu > \nu_*$ (with $P(t_2) \approx 0.421126$, $P(t_3) \approx 0.391429$, and $\lim_{\nu\to\infty} P(t_\nu) = 1^-$), and therefore \emph{every finite-variance Student-$t(\nu)$ law} ($\nu > 2$) violates Courtade's Strong EPI~\eqref{eq:SEPI} in all dimensions $n \ge 1$.
+  \item \emph{(Symmetric Bimodal Gaussian Mixtures)} For $W_d = \frac{1}{2}\mathcal{N}(-d,1) + \frac{1}{2}\mathcal{N}(d,1)$ ($d > 0$), $W_d$ is log-concave if and only if $d \le 1$, where $P(W_1) = 0.38150356\dots < 1$. The obstruction $P(W_d) < 1$ persists strictly into the bimodal non-log-concave regime up to the critical separation
+  \[
+    d_* \;=\; 1.494630495\dots \in (1.45, 1.50),
+  \]
+  so $W_d$ violates Courtade's Strong EPI for every $d \in (0, d_*)$ (and in all dimensions $n \ge 1$ via $W_d^{\otimes n}$), whereas $\lim_{d \to \infty} P(W_d) = 4 > 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Scope and Open Boundary]
+Theorem~\ref{thm:rigidity} settles Courtade's open problem completely for all finite-Fisher log-concave noise vectors, all uniform distributions on convex bodies, and all product exponential laws in every dimension $n \ge 1$, while Theorem~\ref{thm:nonlc} extends the refutation to all finite-variance Student-$t$ distributions and moderately separated bimodal Gaussian mixtures. Two natural boundary regimes remain outside the reach of Theorems~\ref{thm:obstruction} and~\ref{thm:rigidity}: (i) infinite-Fisher log-concave densities with strictly non-constant interior scores (such as truncated Gaussians on convex bodies), and (ii) non-log-concave laws with $P(W) > 1$ (such as Cauchy or widely separated Gaussian mixtures $W_d$ with $d > d_*$). Whether any non-Gaussian law in regime~(ii) can satisfy \eqref{eq:SEPI} globally remains an intriguing open question.
+\end{remark}
+
+\section{Preliminaries: Affine and Tensorization Invariance}
+
+We record two elementary structural symmetries of Courtade's Strong EPI~\eqref{eq:SEPI} that lift one-dimensional constructions cleanly to arbitrary dimension $n \ge 1$.
+
+\begin{proposition}[Affine and Tensorization Invariance]\label{prop:invariance}
+Let $W$ be a random vector in $\R^n$ with density and finite differential entropy.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{(Affine invariance)} For every $A \in \mathrm{GL}_n(\R)$ and $b \in \R^n$, $W$ satisfies \eqref{eq:SEPI} if and only if $AW + b$ satisfies \eqref{eq:SEPI}.
+  \item \emph{(Tensorization invariance)} If $(X_1, W_1, V_1)$ violates \eqref{eq:SEPI} in dimension $1$ with gap $\Delta = \mathrm{RHS} - \mathrm{LHS} > 0$, then for every $n \ge 1$ the i.i.d.\ product triple $(\mathbf{X},\mathbf{W},\mathbf{V})$ in $\R^n$ violates \eqref{eq:SEPI} with the exact same normalized entropy powers, exponents, and gap $\Delta > 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) For any independent $X$ and Markov $X \to (X+W) \to V$, define $\tilde{X} = AX$ and $\tilde{W} = AW + b$. Then $\tilde{X} \to (\tilde{X} + \tilde{W}) \to V$ is Markov, $I(\tilde{X}; V) = I(X; V)$, $I(\tilde{X}+\tilde{W}; V) = I(X+W; V)$, and $h(AU + c) = h(U) + \log|\det A|$, so $N(AU + c) = |\det A|^{2/n} N(U)$. Since $|\det A|^{2/n} > 0$, the common factor cancels from all three terms of \eqref{eq:SEPI}.
+
+(b) For $n$ independent copies $(X_i, W_i, V_i)_{i=1}^n$, additivity of differential entropy and mutual information gives $h(\mathbf{U}) = n\,h(U_1)$ (so $N(\mathbf{U}) = (2\pi e)^{-1}\exp(\frac{2}{n}\cdot n\,h(U_1)) = N(U_1)$ for $U \in \{X, W, X+W\}$), $I(\mathbf{X}; \mathbf{V}) = n\,I(X_1; V_1)$, and $I(\mathbf{X}+\mathbf{W}; \mathbf{V}) = n\,I(X_1+W_1; V_1)$. Hence every term of \eqref{eq:SEPI} in dimension $n$ is numerically identical to the corresponding term in dimension $1$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:obstruction}: Score Rate-Distortion Obstruction}
+
+\begin{proof}[Proof of Theorem~\ref{thm:obstruction}]
+We prove parts (a), (b), and (c) in sequence, ensuring every limit interchange is justified without unstated regularity hypotheses.
+
+\medskip
+\noindent\textbf{Part (a).} Fix $\phi \in C_c^\infty(\R^n; \R^n)$ with $M := \sup_{y \in \R^n} \|\phi(y)\| < \infty$, and fix $\delta > 0$. Let $G, Z \sim \mathcal{N}(0, I_n)$ be mutually independent and independent of $W$. For $\sigma > 0$, set
+\[
+  X_\sigma := \sigma G, \qquad Y_\sigma := W + X_\sigma, \qquad V_\sigma := \phi(Y_\sigma) + \sqrt{\delta}\,Z, \qquad V_0 := \phi(W) + \sqrt{\delta}\,Z.
+\]
+Clearly $X_\sigma \to Y_\sigma \to V_\sigma$ is a Markov chain, and $N(X_\sigma) = \sigma^2$. Because $W$ satisfies \eqref{eq:SEPI}, rearranging yields for every $\sigma > 0$:
+\begin{equation}\label{eq:rearr-sepi}
+  \frac{N(Y_\sigma) - N(W)}{\sigma^2} - N(Y_\sigma)\,\frac{1 - e^{-\frac{2}{n} I(X_\sigma; V_\sigma)}}{\sigma^2}
+  \;\ge\; e^{-\frac{2}{n} I(Y_\sigma; V_\sigma)}.
+\end{equation}
+We evaluate the three limits as $\sigma \to 0^+$.
+
+\emph{Step 1 (De Bruijn expansion of $N(Y_\sigma)$).} Since $\E[\|W\|^2] < \infty$, $h(W) \in \R$, and $J(W) < \infty$, de Bruijn's identity \cite{Stam1959,Barron1986} gives
+\[
+  h(W + \sqrt{t}\,G) - h(W) \;=\; \frac{1}{2}\int_0^t J(W + \sqrt{s}\,G)\dif s \qquad (t > 0).
+\]
+By convolution monotonicity of Fisher information (Stam's inequality), $J(W + \sqrt{s}\,G) \le J(W)$ for all $s > 0$. Conversely, $W + \sqrt{s}\,G$ converges weakly to $W$ as $s \to 0^+$, and Fisher information is weakly lower semicontinuous \cite{Barron1986}, so $\liminf_{s \to 0^+} J(W + \sqrt{s}\,G) \ge J(W)$. Thus $\lim_{s \to 0^+} J(W + \sqrt{s}\,G) = J(W)$, whence $h(Y_\sigma) = h(W) + \frac{1}{2}J(W)\sigma^2 + o(\sigma^2)$ and
+\begin{equation}\label{eq:lim-NY}
+  \lim_{\sigma \to 0^+} \frac{N(Y_\sigma) - N(W)}{\sigma^2} \;=\; \frac{1}{n}\,N(W)\,J(W).
+\end{equation}
+
+\emph{Step 2 (Continuity of $I(Y_\sigma; V_\sigma)$).} Let $\gamma_\delta(u) = (2\pi\delta)^{-n/2}\exp(-\|u\|^2/(2\delta))$ be the density of $\sqrt{\delta}\,Z$. Then $I(Y_\sigma; V_\sigma) = h(V_\sigma) - h(\sqrt{\delta}\,Z)$, where $V_\sigma$ has density $p_\sigma(v) = \E[\gamma_\delta(v - \phi(W + \sigma G))]$. Since $\phi$ is continuous and bounded, $\gamma_\delta(v - \phi(W + \sigma G)) \to \gamma_\delta(v - \phi(W))$ pointwise and is bounded by $(2\pi\delta)^{-n/2}$, so $p_\sigma(v) \to p_0(v)$ for every $v \in \R^n$. Moreover, using $\frac{1}{2}\|v\|^2 - M^2 \le \|v - \phi(y)\|^2 \le 2\|v\|^2 + 2M^2$ for all $y \in \R^n$, we obtain the uniform Gaussian sandwich
+\[
+  (2\pi\delta)^{-n/2} e^{-(\|v\|^2 + M^2)/\delta} \;\le\; p_\sigma(v) \;\le\; (2\pi\delta)^{-n/2} e^{-\|v\|^2/(4\delta) + M^2/(2\delta)} \qquad (\forall\, v \in \R^n,\; \sigma \ge 0).
+\]
+Consequently $|p_\sigma(v)\log p_\sigma(v)|$ is dominated uniformly in $\sigma \ge 0$ by an integrable function of $v$. By the dominated convergence theorem, $\lim_{\sigma\to 0^+} h(V_\sigma) = h(V_0)$, and therefore
+\begin{equation}\label{eq:lim-IYV}
+  \lim_{\sigma \to 0^+} I(Y_\sigma; V_\sigma) \;=\; I(W; V_0).
+\end{equation}
+
+\emph{Step 3 (Lower bound on $\liminf_{\sigma \to 0^+} I(X_\sigma; V_\sigma)/\sigma^2$).} For $x, v \in \R^n$, the conditional density of $V_\sigma$ given $X_\sigma = x$ is
+\[
+  p(v \mid x) \;=\; \int_{\R^n} \gamma_\delta\bigl(v - \phi(y)\bigr)\,f_W(y - x)\dif y
+  \;=\; \int_{\R^n} \gamma_\delta\bigl(v - \phi(w + x)\bigr)\,f_W(w)\dif w.
+\]
+Because $\phi \in C_c^\infty(\R^n;\R^n)$, the second representation shows that $(v, x) \mapsto p(v \mid x)$ is $C^\infty$ on $\R^n \times \R^n$ with derivatives of every order bounded uniformly on compact sets, and strictly positive everywhere by the lower bound above. Furthermore, since $f_W \in W^{1,1}(\R^n)$ and $y \mapsto \gamma_\delta(v - \phi(y))$ is $C^\infty$ with compactly supported gradient, differentiating at $x = 0$ and integrating by parts gives
+\begin{equation}\label{eq:grad-p}
+  \nabla_x p(v \mid 0) \;=\; -\int_{\R^n} \gamma_\delta\bigl(v - \phi(y)\bigr)\,\nabla f_W(y)\dif y
+  \;=\; -p_0(v)\,\E\!\left[S(W) \mid V_0 = v\right].
+\end{equation}
+Define $\psi(u) := u\log u - u + 1$ for $u > 0$; note that $\psi(u) \ge 0$ everywhere, $\psi(1) = \psi'(1) = 0$, and $\psi''(1) = 1$. Since $p_\sigma(v) = \E_G[p(v \mid \sigma G)]$ is the marginal density of $V_\sigma$, the mutual information satisfies
+\[
+  I(X_\sigma; V_\sigma)
+  \;=\; \E_G\!\left[\int_{\R^n} \psi\!\left(\frac{p(v \mid \sigma G)}{p_\sigma(v)}\right) p_\sigma(v)\dif v\right].
+\]
+Fix arbitrary radii $A, R > 0$ and let $B_R = \{v \in \R^n : \|v\| \le R\}$. Because $\psi \ge 0$,
+\[
+  \frac{I(X_\sigma; V_\sigma)}{\sigma^2}
+  \;\ge\; \frac{1}{\sigma^2}\,\E_G\!\left[\mathbf{1}_{\{\|G\| \le A\}} \int_{B_R} \psi\!\left(\frac{p(v \mid \sigma G)}{p_\sigma(v)}\right) p_\sigma(v)\dif v\right].
+\]
+On the compact set $\{\|g\| \le A\} \times B_R$, $p(v \mid \sigma g)$ is uniformly bounded below by a positive constant $c_R > 0$. By symmetry of $G$ ($\E[G] = 0$) and uniform boundedness of $\nabla_x^2 p(v \mid x)$ on $B_R \times \R^n$ (from the second representation of $p(v\mid x)$), we have $p_\sigma(v) = p_0(v) + O_R(\sigma^2)$ uniformly for $v \in B_R$. Together with \eqref{eq:grad-p}, Taylor expansion yields uniformly for $\|g\| \le A$ and $v \in B_R$:
+\[
+  \frac{p(v \mid \sigma g)}{p_\sigma(v)} \;=\; 1 - \sigma\bigl\langle \E[S(W) \mid V_0 = v],\, g\bigr\rangle + O_{A,R}(\sigma^2).
+\]
+Since $\psi(1 + t) = \frac{1}{2}t^2 + O(|t|^3)$ near $t = 0$, letting $\sigma \to 0^+$ inside the compact integral gives
+\[
+  \liminf_{\sigma \to 0^+} \frac{I(X_\sigma; V_\sigma)}{\sigma^2}
+  \;\ge\; \frac{1}{2}\,\E_G\!\left[\mathbf{1}_{\{\|G\| \le A\}} \int_{B_R} \bigl\langle \E[S(W) \mid V_0 = v],\, G\bigr\rangle^2 p_0(v)\dif v\right].
+\]
+Letting $A \to \infty$ and $R \to \infty$ by monotone convergence and using $\E[\langle u, G \rangle^2] = \|u\|^2$, we obtain
+\begin{equation}\label{eq:liminf-IXV}
+  \liminf_{\sigma \to 0^+} \frac{I(X_\sigma; V_\sigma)}{\sigma^2}
+  \;\ge\; \frac{1}{2}\,\E\!\left[\bigl\|\E[S(W) \mid V_0]\bigr\|^2\right].
+\end{equation}
+Notice also that $I(X_\sigma; V_\sigma) \le I(X_\sigma; Y_\sigma) = h(Y_\sigma) - h(W) = O(\sigma^2)$, so $1 - e^{-\frac{2}{n} I(X_\sigma; V_\sigma)} = \frac{2}{n} I(X_\sigma; V_\sigma) + O(\sigma^4)$. Taking $\limsup_{\sigma \to 0^+}$ in \eqref{eq:rearr-sepi} and substituting \eqref{eq:lim-NY}, \eqref{eq:lim-IYV}, and \eqref{eq:liminf-IXV} yields
+\[
+  \frac{1}{n}\,N(W)\,\Bigl(J(W) - \E\!\left[\bigl\|\E[S(W) \mid V_0]\bigr\|^2\right]\Bigr)
+  \;\ge\; e^{-\frac{2}{n} I(W; V_0)}.
+\]
+By orthogonality of conditional expectation in $L^2$, $J(W) - \E[\|\E[S(W) \mid V_0]\|^2] = \E[\|S(W) - \E[S(W) \mid V_0]\|^2]$, proving \eqref{eq:score-rd}.
+
+\medskip
+\noindent\textbf{Part (b).} Fix $\delta > 0$. Since $f_W \dif x$ is a finite Radon measure on $\R^n$ and $S \in L^2(\R^n, f_W \dif x; \R^n)$, $C_c^\infty(\R^n; \R^n)$ is dense in $L^2(\R^n, f_W \dif x; \R^n)$. Choose a sequence $\phi_m \in C_c^\infty(\R^n; \R^n)$ such that $\eta_m := \E[\|S(W) - \phi_m(W)\|^2] \to 0$ as $m \to \infty$, and set $U_m := \phi_m(W) + \sqrt{\delta}\,Z$ and $U := S(W) + \sqrt{\delta}\,Z$.
+
+For each $m$, $\E[S(W) \mid U_m]$ minimizes mean squared error among all measurable functions of $U_m$. Testing the trivial estimator $\widehat{S} = U_m = \phi_m(W) + \sqrt{\delta}\,Z$ and using $Z \perp W$ yields
+\[
+  \E\!\left[\bigl\|S(W) - \E[S(W) \mid U_m]\bigr\|^2\right]
+  \;\le\; \E\!\left[\bigl\|S(W) - \phi_m(W) - \sqrt{\delta}\,Z\bigr\|^2\right]
+  \;=\; \eta_m + n\delta.
+\]
+On the right-hand side of \eqref{eq:score-rd}, we have
+\[
+  e^{-\frac{2}{n} I(W; U_m)} \;=\; \exp\!\left(-\frac{2}{n}\bigl(h(U_m) - h(\sqrt{\delta}\,Z)\bigr)\right) \;=\; \frac{\delta}{N(U_m)}.
+\]
+Substituting both into \eqref{eq:score-rd} and dividing by $\delta > 0$ (which cancels identically) gives
+\begin{equation}\label{eq:m-bound}
+  N(W)\,N(U_m)\left(1 + \frac{\eta_m}{n\delta}\right) \;\ge\; 1 \qquad (\forall\, m \ge 1).
+\end{equation}
+Since $\phi_m(W) \to S(W)$ in $L^2$, we have $U_m \to U$ in $L^2$, hence weakly, with $\E[\|U_m\|^2] \to \E[\|U\|^2] = J(W) + n\delta < \infty$. Let $\gamma_1$ denote the standard Gaussian measure $\mathcal{N}(0, I_n)$. For any random vector $R$ with density and $\E[\|R\|^2] < \infty$,
+\begin{equation}\label{eq:ent-kl}
+  D(P_R \,\|\, \gamma_1) \;=\; -h(R) + \frac{1}{2}\,\E[\|R\|^2] + \frac{n}{2}\log(2\pi).
+\end{equation}
+Because relative entropy $D(\cdot \,\|\, \gamma_1)$ is weakly lower semicontinuous, $\liminf_{m\to\infty} D(P_{U_m} \,\|\, \gamma_1) \ge D(P_U \,\|\, \gamma_1)$, and since $\E[\|U_m\|^2] \to \E[\|U\|^2]$, identity~\eqref{eq:ent-kl} implies $\limsup_{m\to\infty} h(U_m) \le h(U)$, hence $\limsup_{m\to\infty} N(U_m) \le N(U)$. Passing to the limit $m \to \infty$ in \eqref{eq:m-bound} gives $N(W)\,N(S(W) + \sqrt{\delta}\,Z) \ge 1$, proving \eqref{eq:delta-inv}.
+
+\medskip
+\noindent\textbf{Part (c).} As $\delta \to 0^+$, $S(W) + \sqrt{\delta}\,Z \Rightarrow S(W)$ weakly with $\E[\|S(W) + \sqrt{\delta}\,Z\|^2] = J(W) + n\delta \to J(W) < \infty$. Applying weak lower semicontinuity of $D(\cdot \,\|\, \gamma_1)$ via \eqref{eq:ent-kl}:
+\begin{itemize}[leftmargin=1.5em]
+  \item If $S(W)$ is not absolutely continuous with respect to Lebesgue measure on $\R^n$, then $D(P_{S(W)} \,\|\, \gamma_1) = +\infty$, forcing $\lim_{\delta\to 0^+} D(P_{S(W)+\sqrt{\delta}Z} \,\|\, \gamma_1) = +\infty$, hence $\lim_{\delta\to 0^+} h(S(W) + \sqrt{\delta}\,Z) = -\infty$ and $N(S(W) + \sqrt{\delta}\,Z) \to 0$, contradicting \eqref{eq:delta-inv}.
+  \item If $S(W)$ has a Lebesgue density, then $\limsup_{\delta\to 0^+} h(S(W) + \sqrt{\delta}\,Z) \le h(S(W))$ (note $h(S(W)) < \infty$ because $\E[\|S(W)\|^2] = J(W) < \infty$), so letting $\delta \to 0^+$ in \eqref{eq:delta-inv} yields $N(W)\,N(S(W)) \ge 1$, which also forces $h(S(W)) > -\infty$.
+\end{itemize}
+This completes the proof of Theorem~\ref{thm:obstruction}.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:santalo}: Score-Entropy Santal\'o Inequality}
+
+\begin{proof}[Proof of Theorem~\ref{thm:santalo}]
+Since $f_W = e^{-V}$ is a probability density on $\R^n$ with $\E[W] = 0$, the convex domain $\dom\,V$ has full dimension $n$ and $0 \in \Omega := \intr(\dom\,V)$. By Rademacher's theorem, the convex function $V$ is locally Lipschitz and differentiable Lebesgue-a.e.\ on $\Omega$, with $S(x) = -\nabla V(x)$ a.e.\ on $\Omega$. Notice also that log-concavity implies exponential tail decay \cite{AKM2004}: there exist constants $a > 0$ and $b \in \R$ such that $V(x) \ge a\|x\| - b$ for all $x \in \R^n$. In particular, $W$ has finite moments of all orders and $h(W) = \E[V(W)] \in \R$.
+
+\medskip
+\noindent\emph{Step 1 (Radial integration by parts without boundary smoothness).}
+For each unit vector $u \in S^{n-1}$, set $r_0(u) := \sup\{r > 0 : r u \in \Omega\} \in (0, \infty]$. Along the ray $r \in (0, r_0(u))$, $g_u(r) := V(r u)$ is convex and hence locally absolutely continuous, with $g_u'(r) = \langle u, \nabla V(r u)\rangle$ for a.e.\ $r \in (0, r_0(u))$. For any $0 < \varepsilon < R < r_0(u)$, integrating by parts on $[\varepsilon, R]$ gives
+\[
+  \int_\varepsilon^R r\,g_u'(r)\,e^{-g_u(r)}\,r^{n-1}\dif r
+  \;=\; \Bigl[-r^n e^{-g_u(r)}\Bigr]_\varepsilon^R + n \int_\varepsilon^R r^{n-1} e^{-g_u(r)}\dif r.
+\]
+As $\varepsilon \to 0^+$, $\varepsilon^n e^{-g_u(\varepsilon)} \to 0$ because $0 \in \Omega$ so $g_u(0) = V(0) < \infty$. As $R \to r_0(u)^-$, the limit $L(u) := \lim_{R \to r_0(u)^-} R^n e^{-g_u(R)} \ge 0$ exists in $[0,\infty)$: if $r_0(u) = \infty$, exponential tail decay $e^{-V(Ru)} \le e^{b - aR}$ gives $L(u) = 0$; if $r_0(u) < \infty$, convexity of $g_u$ implies $g_u(R)$ is eventually monotone as $R \to r_0(u)^-$, so $e^{-g_u(R)}$ has a finite nonnegative limit. Integrating over $u \in S^{n-1}$ in polar coordinates (justified by Fubini's theorem since $\E[\|W\|\,\|\nabla V(W)\|] < \infty$) yields the exact identity
+\begin{equation}\label{eq:radial-ibp}
+  \E\!\left[\langle W, \nabla V(W) \rangle\right] \;=\; n - \mathcal{B}(f_W),
+  \qquad \mathcal{B}(f_W) = \int_{S^{n-1}} L(u)\dif\mathcal{H}^{n-1}(u) \;\ge\; 0.
+\end{equation}
+(Note that if $f_W \in W^{1,1}(\R^n)$, then $r \mapsto e^{-g_u(r)}$ is continuous across $r_0(u)$ and vanishes outside $\Omega$, so $L(u) = 0$ for a.e.\ $u \in S^{n-1}$ and $\mathcal{B}(f_W) = 0$.)
+
+\medskip
+\noindent\emph{Step 2 (Fenchel-Young equality and dual integrability).}
+At every differentiability point $x \in \Omega$ of the convex function $V$, supporting-hyperplane convexity gives $V(z) \ge V(x) + \langle \nabla V(x), z - x \rangle$ for all $z \in \R^n$, with equality at $z = x$. Taking the supremum over $z \in \R^n$ yields the Fenchel-Young equality
+\begin{equation}\label{eq:fy}
+  V^*\bigl(\nabla V(x)\bigr) \;=\; \langle x, \nabla V(x) \rangle - V(x) \qquad \text{for Lebesgue-a.e.\ } x \in \Omega.
+\end{equation}
+Set $Y := -S(W) = \nabla V(W)$. By \eqref{eq:fy}, $\E[|V^*(Y)|] \le \E[\|W\|\,\|\nabla V(W)\|] + \E[|V(W)|] < \infty$, so $V^*(Y) \in L^1$, and taking expectations using \eqref{eq:radial-ibp} gives
+\begin{equation}\label{eq:EVstar}
+  \E\bigl[V^*(Y)\bigr] \;=\; n - \mathcal{B}(f_W) - h(W).
+\end{equation}
+Moreover, the linear lower bound $V(x) \ge a\|x\| - b$ implies $V^*(y) \le b$ whenever $\|y\| \le a/2$, so $Z^* := \int_{\R^n} e^{-V^*(y)}\dif y > 0$. Because $\int_{\R^n} e^{-V(x)}\dif x = 1$ and $\int_{\R^n} x\,e^{-V(x)}\dif x = 0$, the functional Blaschke-Santal\'o inequality \cite{Ball1988,AKM2004,FradeliziMeyer2007,Lehec2009} yields
+\begin{equation}\label{eq:func-santalo}
+  Z^* \;=\; \int_{\R^n} e^{-V^*(y)}\dif y \;\le\; (2\pi)^n,
+\end{equation}
+with equality if and only if $V(x) = \frac{1}{2}\langle x, A x \rangle + c$ for some positive definite $A \succ 0$ and $c = \frac{1}{2}\log\det(2\pi A^{-1})$ (i.e., $W$ is centered non-degenerate Gaussian).
+
+\medskip
+\noindent\emph{Step 3 (Three-line Gibbs / Kullback-Leibler decomposition).}
+Part~(b) is immediate by definition. For part~(a), suppose $Y = -S(W)$ has a Lebesgue density $g$ on $\R^n$ (note $h(S(W)) = h(Y)$ by sign symmetry). Let $q_{V^*}(y) := e^{-V^*(y)}/Z^*$ be the dual probability density on $\R^n$. Pointwise on $\{g > 0\}$, write
+\[
+  -g(y)\log g(y)
+  \;=\; -\Bigl(g(y)\log\frac{g(y)}{q_{V^*}(y)} - g(y) + q_{V^*}(y)\Bigr)
+        + \bigl(q_{V^*}(y) - g(y)\bigr) + g(y)\,V^*(y) + g(y)\log Z^*.
+\]
+The first parenthesized term is nonnegative everywhere by $u\log u - u + 1 \ge 0$, while the remaining three terms belong to $L^1(\R^n)$ since $g, q_{V^*} \in L^1(\R^n)$ and $V^*(Y) \in L^1$. Therefore the positive part of $-g\log g$ is integrable, so $h(Y) \in [-\infty,\infty)$ is well-defined, and integrating over $\R^n$ gives
+\[
+  h(Y) + D\bigl(P_Y \,\|\, Q_{V^*}\bigr) \;=\; \E\bigl[V^*(Y)\bigr] + \log Z^*.
+\]
+Substituting \eqref{eq:EVstar} and rearranging gives the exact identity~\eqref{eq:deficit-id}:
+\[
+  n\log(2\pi e) - h(W) - h\bigl(S(W)\bigr)
+  \;=\; D\bigl(P_{-S(W)} \,\|\, Q_{V^*}\bigr) + \log\frac{(2\pi)^n}{Z^*} + \mathcal{B}(f_W) \;\ge\; 0,
+\]
+where all three terms on the right-hand side are nonnegative by Gibbs's inequality, \eqref{eq:func-santalo}, and \eqref{eq:bflux}. Exponentiating gives $P(W) = N(W)\,N(S(W)) \le 1$. Equality holds if and only if all three nonnegative terms vanish; in particular $Z^* = (2\pi)^n$, which by the equality characterization of the functional Blaschke-Santal\'o inequality \cite{AKM2004,FradeliziMeyer2007,Lehec2009} holds if and only if $W$ is non-degenerate Gaussian (for which $S(W) = -A(W-\mu)$ also achieves $D(P_{-S(W)} \| Q_{V^*}) = 0$ and $\mathcal{B}(f_W) = 0$).
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:rigidity}: Gaussian Rigidity and Boundary-Shell Obstruction}
+
+\begin{proof}[Proof of Theorem~\ref{thm:rigidity}]
+\textbf{Part (a).} Sufficiency is Courtade's Theorem~\ref{thm:courtade}. Conversely, let $W$ be a log-concave random vector in $\R^n$ with $J(W) < \infty$ that satisfies \eqref{eq:SEPI}. By log-concavity, $h(W) \in \R$ and $\E[\|W\|^2] < \infty$, so Cauchy-Schwarz gives $\E[\|W\|\,\|\nabla V(W)\|] \le (\E[\|W\|^2]\,J(W))^{1/2} < \infty$. Moreover, $J(W) < \infty$ implies $f_W \in W^{1,1}(\R^n)$ (since $\int \|\nabla f_W\| = \E[\|S(W)\|] \le J(W)^{1/2} < \infty$). By Theorem~\ref{thm:obstruction}(c), $S(W)$ must have a Lebesgue density and satisfy $P(W) \ge 1$. By Theorem~\ref{thm:santalo}(a), $P(W) \le 1$, with equality if and only if $W$ is non-degenerate Gaussian. Hence $P(W) = 1$, forcing $W$ to be non-degenerate Gaussian.
+
+\medskip
+\noindent\textbf{Part (b).} Let $K \subset \R^n$ be any compact convex body with nonempty interior and $W \sim \Unif(K)$. By affine invariance (Proposition~\ref{prop:invariance}(a)), assume without loss of generality that $0 \in \intr(K)$ and $|K| = 1$, so there exist $0 < r \le R < \infty$ with $r B_2^n \subset K \subset R B_2^n$.
+
+For $\varepsilon \in (0, 1/2)$, take an independent input $X_\varepsilon \sim \Unif(-\varepsilon K)$ and set $Y_\varepsilon := X_\varepsilon + W$. Notice that $N(X_\varepsilon) = \varepsilon^2 N(W)$. Define the shrunken interior $I_\varepsilon := (1-\varepsilon) K$ and the boundary shell $A_\varepsilon := (K - \varepsilon K) \setminus I_\varepsilon$. Crucially, for every $y \in I_\varepsilon$ and every $x \in -\varepsilon K$, we have $-x \in \varepsilon K$, so convexity of $K$ yields
+\[
+  y - x \;\in\; (1-\varepsilon) K + \varepsilon K \;=\; K.
+\]
+Hence the conditional density of $Y_\varepsilon$ given $X_\varepsilon = x$ satisfies $f_{Y_\varepsilon \mid X_\varepsilon}(y \mid x) = 1/|K| = 1$ for all $y \in I_\varepsilon$ and all $x \in -\varepsilon K$, completely independent of $x$. In particular,
+\[
+  p_\varepsilon \;:=\; \PP(Y_\varepsilon \in A_\varepsilon) \;=\; 1 - |I_\varepsilon| \;=\; 1 - (1-\varepsilon)^n \;\le\; n\varepsilon,
+\]
+where the last bound is Bernoulli's inequality $(1-\varepsilon)^n \ge 1 - n\varepsilon$.
+
+For an integer $M \ge 1$, cover the bounded set $K - \varepsilon K \subset 2R[-1,1]^n$ by a uniform cubic grid of side length $\eta = 4R/M$ (at most $M^n$ cells $C_1,\dots,C_{M^n}$), and define the finite-alphabet quantizer $V_{\varepsilon,M}$ of $Y_\varepsilon$ by setting $V_{\varepsilon,M} = 0$ if $Y_\varepsilon \in I_\varepsilon$ and $V_{\varepsilon,M} = j$ if $Y_\varepsilon \in B_j := C_j \cap A_\varepsilon$.
+
+\emph{Upper bound on $I(Y_\varepsilon; V_{\varepsilon,M}) = H(V_{\varepsilon,M})$.} By the grouping rule for discrete entropy and $\max H \le \log(M^n)$ on the $M^n$ boundary cells,
+\begin{equation}\label{eq:HV-convex}
+  H(V_{\varepsilon,M}) \;\le\; H_2(p_\varepsilon) + p_\varepsilon \log(M^n)
+  \;\le\; p_\varepsilon \bigl(1 + \log(1/p_\varepsilon) + n\log M\bigr),
+\end{equation}
+using $-(1-p)\log(1-p) \le p$ for $p \in (0,1)$.
+
+\emph{Upper bound on $I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M})$.} On the event $\{V_{\varepsilon,M} = 0\} = \{Y_\varepsilon \in I_\varepsilon\}$, $Y_\varepsilon$ is conditionally uniform on $I_\varepsilon$ independently of $X_\varepsilon$, so $I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M} = 0) = 0$. For each boundary cell $j \ge 1$ with $\PP(V_{\varepsilon,M} = j) > 0$, we have $h(Y_\varepsilon \mid V_{\varepsilon,M} = j) \le \log |B_j|$ (since $Y_\varepsilon \mid \{V_{\varepsilon,M}=j\}$ is supported in $B_j$), whereas conditioned on $X_\varepsilon = x$ and $V_{\varepsilon,M} = j$, $Y_\varepsilon$ is uniform on $B_j \cap (x + K)$ with entropy $\log |B_j \cap (x + K)|$ whenever $|B_j \cap (x + K)| > 0$. Writing $q_j(x) := |B_j \cap (x+K)| / |B_j| \in [0,1]$, we have $\PP(V_{\varepsilon,M} = j \mid X_\varepsilon = x) = |B_j \cap (x+K)| = |B_j|\,q_j(x)$, and therefore
+\begin{align*}
+  I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M})
+  &\;=\; \sum_{j \ge 1} \PP(V_{\varepsilon,M} = j)\,\Bigl(h(Y_\varepsilon \mid V_{\varepsilon,M}=j) - h(Y_\varepsilon \mid X_\varepsilon, V_{\varepsilon,M}=j)\Bigr) \\
+  &\;\le\; \E_{X_\varepsilon}\!\left[\sum_{j \ge 1} |B_j|\,q_j(X_\varepsilon)\,\log\frac{1}{q_j(X_\varepsilon)}\right].
+\end{align*}
+Crucially, $q_j(x)\log(1/q_j(x)) = 0$ whenever $q_j(x) \in \{0,1\}$, which holds for every cell $C_j$ that does not intersect the translated boundary $x + \partial K$. For cells intersecting $x + \partial K$, we use $\sup_{q \in [0,1]} q\log(1/q) = e^{-1}$ and observe that every point of such a cell lies within Euclidean distance $\rho := \sqrt{n}\,\eta = 4R\sqrt{n}/M$ of $x + \partial K$. Because $r B_2^n \subset K$, for $\rho < r/2$ we have $(1-\rho/r)K \subset K \setminus (\partial K + \rho B_2^n)$ and $K + \rho B_2^n \subset (1+\rho/r)K$, so
+\[
+  |\partial K + \rho B_2^n| \;\le\; (1 + \rho/r)^n - (1 - \rho/r)^n \;\le\; \frac{2n\cdot 2^{n-1}}{r}\,\rho \;=\; \frac{C_{n,K}}{M},
+\]
+where $C_{n,K} = 2^{n+2} n^{3/2} R / r$ depends only on $n$ and $K$. Hence, for all $M > 8R\sqrt{n}/r$,
+\begin{equation}\label{eq:cond-mi-convex}
+  I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M}) \;\le\; \frac{C_{n,K}}{e\,M}.
+\end{equation}
+
+\emph{Conclusion.} By the chain rule for $X_\varepsilon \to Y_\varepsilon \to V_{\varepsilon,M}$, we have $h(Y_\varepsilon) - I(X_\varepsilon; V_{\varepsilon,M}) = h(Y_\varepsilon) - I(X_\varepsilon; Y_\varepsilon) + I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M}) = h(W) + I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon,M})$. Choosing $M(\varepsilon) := \lceil \varepsilon^{-3} \rceil$, \eqref{eq:cond-mi-convex} gives $I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon, M(\varepsilon)}) = O(\varepsilon^3)$, while \eqref{eq:HV-convex} with $p_\varepsilon \le n\varepsilon$ gives $H(V_{\varepsilon, M(\varepsilon)}) = O(\varepsilon\log(1/\varepsilon)) \to 0$ as $\varepsilon \to 0^+$. Therefore,
+\begin{align*}
+  \mathrm{LHS} &\;=\; N(W)\,\exp\!\left(\frac{2}{n}\,I(X_\varepsilon; Y_\varepsilon \mid V_{\varepsilon, M(\varepsilon)})\right) \;=\; N(W) + O(\varepsilon^3), \\
+  \mathrm{RHS} &\;=\; N(W) + \varepsilon^2 N(W)\,\exp\!\left(-\frac{2}{n}\,H(V_{\varepsilon, M(\varepsilon)})\right) \;=\; N(W) + \varepsilon^2 N(W)\bigl(1 - o(1)\bigr),
+\end{align*}
+so $\mathrm{LHS} < \mathrm{RHS}$ for all sufficiently small $\varepsilon > 0$.
+
+\medskip
+\noindent\textbf{Part (c).} By affine invariance and tensorization (Proposition~\ref{prop:invariance}), it suffices to refute $W \sim \Exp(1)$ in dimension $1$, which is certified explicitly in Theorem~\ref{thm:witnesses}(c) below (and also follows asymptotically for all small $\varepsilon > 0$ from the memoryless sufficiency $I(X_\varepsilon; Y_\varepsilon \mid Y_\varepsilon > \varepsilon) = 0$).
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:witnesses}: Explicit Certified Witnesses}
+
+By Proposition~\ref{prop:invariance}(b), every one-dimensional counterexample lifts verbatim with identical gap to all dimensions $n \ge 1$. We derive the exact formulas for each witness and state verbatim the analytic remainder and tail bounds verified in \texttt{verify/verify\_zero\_float.py}.
+
+\subsection{Witness (a): Closed-Form Uniform Cube \texorpdfstring{$K$}{K}-Bin Ramp Witness}
+
+Let $W \sim \Unif([-1,1])$ and $X \sim \Unif([-\varepsilon,\varepsilon])$ with $0 < \varepsilon < 1$. The density of $Y = X + W$ is the symmetric trapezoid
+\[
+  f_Y(y) \;=\; \begin{cases}
+    \frac{1}{2}, & |y| \le 1 - \varepsilon, \\
+    \frac{1 + \varepsilon - |y|}{4\varepsilon}, & 1 - \varepsilon < |y| \le 1 + \varepsilon, \\
+    0, & |y| > 1 + \varepsilon,
+  \end{cases}
+\]
+whose differential entropy evaluates in closed form:
+\[
+  h(Y) \;=\; (1-\varepsilon)\log 2 - 2\int_0^{2\varepsilon} \frac{u}{4\varepsilon}\log\frac{u}{4\varepsilon}\dif u \;=\; \log 2 + \frac{\varepsilon}{2},
+\]
+while $h(W) = \log 2$ and $h(X) = \log(2\varepsilon)$. Let $V$ be the $(2K+1)$-bin quantizer assigning $V = 0$ on $[-1+\varepsilon, 1-\varepsilon]$, $V = L_j$ on $[-1-\varepsilon + j w, -1-\varepsilon + (j+1)w)$ ($w = 2\varepsilon/K$, $0 \le j \le K-1$), and $V = R_j$ symmetrically on the right ramp $[1-\varepsilon, 1+\varepsilon]$.
+
+Parameterizing $X = -\varepsilon + 2\varepsilon t$ with $t \sim \Unif([0,1])$, we have $\PP(V=0 \mid t) = 1 - \varepsilon$ identically, while for the left ramp bin $L_j$:
+\[
+  \PP(V = L_j \mid t) \;=\; \begin{cases}
+    \varepsilon/K, & t \le j/K, \\
+    \bigl((j+1)/K - t\bigr)\varepsilon, & j/K < t < (j+1)/K, \\
+    0, & t \ge (j+1)/K.
+  \end{cases}
+\]
+Integrating over $t \in [0,1]$ yields exact marginal probabilities $p_0 := \PP(V=0) = 1-\varepsilon$ and
+\[
+  p_j \;:=\; \PP(V=L_j) \;=\; \PP(V=R_j) \;=\; \frac{\varepsilon(2j+1)}{2K^2} \qquad (j = 0, \dots, K-1),
+\]
+satisfying $p_0 + 2\sum_{j=0}^{K-1} p_j = 1 - \varepsilon + \frac{\varepsilon}{K^2}\sum_{j=0}^{K-1}(2j+1) = 1$. Hence
+\begin{equation}\label{eq:unif-HV}
+  I(Y; V) \;=\; H(V) \;=\; -p_0\log p_0 - 2\sum_{j=0}^{K-1} p_j\log p_j.
+\end{equation}
+For the conditional entropy $H(V \mid X) = \int_0^1 H(V \mid t)\dif t$, on each subinterval $t \in [m/K, (m+1)/K]$ ($0 \le m \le K-1$) there are exactly $K - 1 - m$ full left bins (each of probability $\varepsilon/K$) and one partial left bin with probability $s\varepsilon/K$ ($s = m+1-Kt \sim \Unif([0,1])$). Averaging over $m = 0,\dots,K-1$ uses $\frac{1}{K}\sum_{m=0}^{K-1}(K-1-m) = \frac{K-1}{2}$ and $\int_0^1 s\log s\dif s = -\frac{1}{4}$, and doubling for the symmetric right ramp gives
+\begin{equation}\label{eq:unif-HVX}
+  H(V \mid X) \;=\; -p_0\log p_0 - \varepsilon\log\frac{\varepsilon}{K} + \frac{\varepsilon}{2K}.
+\end{equation}
+Subtracting \eqref{eq:unif-HVX} from \eqref{eq:unif-HV} cancels $-p_0\log p_0$ identically and yields
+\begin{equation}\label{eq:unif-IXV}
+  I(X; V) \;=\; \varepsilon\log(2K) - \sum_{j=0}^{K-1} \frac{\varepsilon(2j+1)}{K^2}\log(2j+1) - \frac{\varepsilon}{2K}.
+\end{equation}
+In raw entropy power units $(2\pi e)\,N(\cdot) = e^{2h(\cdot)}$, Courtade's Strong EPI~\eqref{eq:SEPI} asserts $\mathrm{LHS} := 4\,e^{\varepsilon - 2I(X;V)} \ge 4 + 4\varepsilon^2 e^{-2H(V)} =: \mathrm{RHS}$.
+
+\emph{Pure-$\Q$ Certification Bounds (\texttt{verify\_zero\_float.py}, Cert~2).} For $\varepsilon = 1/10$ and $K = 100$, every logarithm $\log(x)$ is bracketed in pure rational arithmetic via reduction $x = 2^k m$ with $m \in [\frac{2}{3}, \frac{4}{3}]$, $y = (m-1)/(m+1)$ satisfying $|y| \le \frac{1}{5} < 1$, and the $\operatorname{artanh}$ series $\log((1+y)/(1-y)) = 2\sum_{j=0}^{N-1} y^{2j+1}/(2j+1) + R_N$ with exact geometric remainder $|R_N| \le \frac{2|y|^{2N+1}}{(2N+1)(1-y^2)}$. Every exponential $e^x$ is bracketed via range reduction $e^x = (e^{x/2^s})^{2^s}$ with $|u| = |x/2^s| \le \frac{1}{4} < 1$ and Taylor remainder $|R_N| \le 2|u|^N/N!$. These pure-$\Q$ bounds (cross-checked in FLINT-Arb and 50-digit \texttt{mpmath}) certify
+\begin{align*}
+  \mathrm{RHS}_{\mathrm{lo}} - \mathrm{LHS}_{\mathrm{hi}} &\;\ge\; 0.00356479145666056485 > 0 \qquad (K = 100), \\
+  \mathrm{RHS} - \mathrm{LHS} &\;=\; 0.00434592964318\dots > 0 \qquad (K = 1000).
+\end{align*}
+
+\subsection{Witness (b): Laplace-Gaussian Binary-Sign Witness}
+
+Let $W \sim \Lap(1)$ ($f_W(w) = \frac{1}{2}e^{-|w|}$, $h(W) = 1 + \log 2$, $e^{2h(W)} = 4e^2$, $J(W) = 1$, $f_W(0) = \frac{1}{2}$), $X \sim \mathcal{N}(0,\sigma^2)$, and $V = \sgn(X+W) \in \{-1, +1\}$. By symmetry, $\PP(V=1) = \frac{1}{2}$, so $I(X+W; V) = H(V) = \log 2$ and $e^{-2I(X+W; V)} = \frac{1}{4}$, giving the exact raw right-hand side
+\[
+  \mathrm{RHS}(\sigma) \;=\; \frac{1}{4}\,(2\pi e\sigma^2) + 4e^2 \;=\; 4e^2 + \frac{\pi e}{2}\,\sigma^2.
+\]
+The convolution $Y = X + W$ has the exact closed-form symmetric density
+\begin{equation}\label{eq:lap-conv}
+  f_{X+W}(y) \;=\; \frac{e^{\sigma^2/2}}{4}\left[
+    e^{-y}\,\operatorname{erfc}\!\left(\frac{\sigma^2 - y}{\sqrt{2}\,\sigma}\right)
+    + e^{y}\,\operatorname{erfc}\!\left(\frac{\sigma^2 + y}{\sqrt{2}\,\sigma}\right)
+  \right],
+\end{equation}
+so $h(X+W) = -2\int_0^\infty f_{X+W}(y)\log f_{X+W}(y)\dif y$. Conditioned on $X = x$, $\PP(V=1 \mid X=x) = 1 - \frac{1}{2}e^{-x}$ for $x \ge 0$ and $\frac{1}{2}e^{x}$ for $x < 0$, so by symmetry of $H_2(p) = H_2(1-p)$,
+\[
+  H(V \mid X) \;=\; 2\int_0^\infty H_2\!\left(\tfrac{1}{2}e^{-\sigma z}\right)\phi(z)\dif z,
+  \qquad I(X; V) \;=\; \log 2 - H(V \mid X),
+\]
+where $\phi(z) = (2\pi)^{-1/2}e^{-z^2/2}$. As $\sigma \to 0^+$, de Bruijn's identity gives $h(X+W) = h(W) + \frac{1}{2}J(W)\sigma^2 + o(\sigma^2) = h(W) + \frac{1}{2}\sigma^2 + o(\sigma^2)$, while $H_2(\frac{1}{2}e^{-\sigma z}) = \log 2 - \frac{1}{2}\sigma^2 z^2 + O(\sigma^3 z^3)$ gives $I(X; V) = \frac{1}{2}\sigma^2 + o(\sigma^2)$ (reflecting the exact Cauchy-Schwarz saturation $J(W) - 4f_W(0)^2 = 1 - 1 = 0$). Hence $h(X+W) - I(X; V) = h(W) + o(\sigma^2)$, so $\mathrm{LHS}(\sigma) = 4e^2 + o(\sigma^2)$ while $\mathrm{RHS}(\sigma) = 4e^2 + \frac{\pi e}{2}\sigma^2$, establishing \eqref{eq:laplace-asymp}.
+
+\emph{Rigorous Arb Tail Bounds (\texttt{verify\_zero\_float.py}, Cert~4).} For any $\sigma \in (0, \frac{1}{2}]$ and $y \ge 2$, using $\operatorname{erfc}(u) \le 2$ ($u \in \R$) and $\operatorname{erfc}(u) \le e^{-u^2}$ ($u > 0$) in \eqref{eq:lap-conv} gives
+\[
+  f_{X+W}(y) \;\le\; \frac{e^{\sigma^2/2}}{4}\bigl(2e^{-y} + e^{-\sigma^2/2 - y^2/(2\sigma^2)}\bigr) \;\le\; \frac{3}{4}e^{\sigma^2/2}e^{-y} \;\le\; e^{-y} \;<\; e^{-1},
+\]
+since $\frac{3}{4}e^{1/8} < 1$ and $y^2/(2\sigma^2) \ge 2y \ge y$. Because $t \mapsto -t\log t$ is strictly increasing on $(0, e^{-1}]$, we obtain for every $L \ge 2$:
+\begin{equation}\label{eq:lap-tail1}
+  0 \;\le\; -2\int_L^\infty f_{X+W}(y)\log f_{X+W}(y)\dif y \;\le\; 2\int_L^\infty y e^{-y}\dif y \;=\; 2(L+1)e^{-L}.
+\end{equation}
+For $H(V \mid X)$, using $H_2(p) \le \log 2$ and $\int_{Z_0}^\infty e^{-z^2/2}\dif z \le Z_0^{-1} e^{-Z_0^2/2}$ gives for every $Z_0 > 0$:
+\begin{equation}\label{eq:lap-tail2}
+  0 \;\le\; 2\int_{Z_0}^\infty H_2\!\left(\tfrac{1}{2}e^{-\sigma z}\right)\phi(z)\dif z \;\le\; \frac{2\log 2}{\sqrt{2\pi}\,Z_0}\,e^{-Z_0^2/2}.
+\end{equation}
+Combining Johansson's certified FLINT-Acb ball integration on $[0, 25]$ and $[0, 10]$ with \eqref{eq:lap-tail1} ($< 7.3 \times 10^{-10}$) and \eqref{eq:lap-tail2} ($< 1.1 \times 10^{-23}$) certifies $\mathrm{RHS} - \mathrm{LHS} \in [0.0223860 \pm 2.5\times 10^{-8}] > 0$ at $\sigma = 1/10$ and $[0.0350990 \pm 5.1\times 10^{-8}] > 0$ at $\sigma = 1/5$.
+
+\subsection{Witness (c): Exponential Ramp Witness}
+
+Let $W \sim \Exp(1)$ ($h(W) = 1$, $e^{2h(W)} = e^2$), $X \sim \Unif([0,\varepsilon])$ ($0 < \varepsilon < 1$), and $Y = X + W$, whose density is $f_Y(y) = (1 - e^{-y})/\varepsilon$ on $[0,\varepsilon]$ and $c e^{-y}$ on $(\varepsilon,\infty)$ with $c = (e^\varepsilon - 1)/\varepsilon$ and tail probability $p_0 = \PP(Y > \varepsilon) = (1 - e^{-\varepsilon})/\varepsilon$. Thus $h(Y) = h_{\mathrm{head}} + p_0(\varepsilon + 1 - \log c)$ with $h_{\mathrm{head}} = -\int_0^\varepsilon f_Y(y)\log f_Y(y)\dif y$. Partitioning $[0,\varepsilon]$ into $M$ equal bins $B_j = [jh, (j+1)h]$ ($h = \varepsilon/M$, $0 \le j \le M-1$) and setting $V = 0$ on $(\varepsilon,\infty)$ yields exact bin probabilities $p_j = (h - (e^{-jh} - e^{-(j+1)h}))/\varepsilon$ and
+\begin{align*}
+  H(V \mid X) &\;=\; \frac{1 - (1+\varepsilon)e^{-\varepsilon}}{\varepsilon}
+  - \sum_{j=1}^{M-1} \frac{d_j}{\varepsilon}\Bigl((a_j - 1)e^{a_j} + 1 + (\log d_j)(e^{a_j}-1)\Bigr) \\
+  &\qquad - \frac{1}{h}\int_0^h (1 - e^{-u})\log(1 - e^{-u})\dif u,
+\end{align*}
+where $a_j = jh$ and $d_j = e^{-a_j} - e^{-(j+1)h}$. To enclose the integrable $0\log 0$ endpoint at $y = 0$ and $u = 0$ rigorously in FLINT-Arb (Cert~5 of \texttt{verify\_zero\_float.py}), we split at $\delta_1 = \varepsilon/10^4$ and $\delta_2 = h/10^4$. Since $0 \le f_Y(y) \le f_Y(\delta_1) < e^{-1}$ on $[0,\delta_1]$, monotonicity of $-t\log t$ yields $0 \le -\int_0^{\delta_1} f_Y(y)\log f_Y(y)\dif y \le -\delta_1 f_Y(\delta_1)\log f_Y(\delta_1)$ (and similarly on $[0,\delta_2]$), certifying $\mathrm{RHS} - \mathrm{LHS} \in [0.000774 \pm 3.4\times 10^{-7}] > 0$ at $M=100$ and $[0.002304 \pm 4.2\times 10^{-7}] > 0$ at $M=200$ for $\varepsilon = 1/10$.
+
+\section{Proof of Theorem~\ref{thm:nonlc}: Beyond Log-Concavity}
+
+\begin{proof}[Proof of Theorem~\ref{thm:nonlc}]
+\textbf{Part (a).} For the standard logistic density $f_{\mathrm{Log}}(w) = e^{-w}/(1+e^{-w})^2$ with CDF $F(w) = (1+e^{-w})^{-1}$, direct integration gives $h(W) = 2$, so $e^{2h(W)} = e^4$. Its score is $S(w) = (\log f_{\mathrm{Log}})'(w) = 1 - 2F(w) = -\tanh(w/2)$. Because $F(W) \sim \Unif((0,1))$, we have $S(W) \sim \Unif((-1,1))$ exactly, so $h(S(W)) = \log 2$ and $e^{2h(S(W))} = 4$. Hence
+\[
+  P(\mathrm{Logistic}) \;=\; \frac{e^4 \cdot 4}{(2\pi e)^2} \;=\; \frac{e^2}{\pi^2}.
+\]
+For the standard Cauchy density $f_{\mathrm{Cau}}(w) = (\pi(1+w^2))^{-1}$, we have $h(W) = \log(4\pi)$ so $e^{2h(W)} = 16\pi^2$. Writing $W = \tan\Theta$ with $\Theta \sim \Unif((-\frac{\pi}{2}, \frac{\pi}{2}))$, its score is
+\[
+  S(W) \;=\; -\frac{2W}{1+W^2} \;=\; -\sin(2\Theta),
+\]
+where $2\Theta \sim \Unif((-\pi,\pi))$, so $S(W)$ follows the arcsine distribution on $(-1,1)$ with density $g(s) = (\pi\sqrt{1-s^2})^{-1}$. Its differential entropy is
+\[
+  h(S(W)) \;=\; \log\pi + \frac{1}{2\pi}\int_{-\pi/2}^{\pi/2} \log(\cos^2\theta)\dif\theta \;=\; \log\pi - \log 2 \;=\; \log\frac{\pi}{2},
+\]
+whence $e^{2h(S(W))} = \pi^2/4$ and therefore
+\[
+  P(\mathrm{Cauchy}) \;=\; \frac{16\pi^2 \cdot (\pi^2/4)}{(2\pi e)^2} \;=\; \frac{\pi^2}{e^2}.
+\]
+Thus $P(\mathrm{Logistic})\,P(\mathrm{Cauchy}) = 1$, and $e < 2.71829 < 3.14159 < \pi$ yields $e^2/\pi^2 < \frac{3}{4} < 1 < \frac{4}{3} < \pi^2/e^2$.
+
+\medskip
+\noindent\textbf{Part (b).} For Student-$t(\nu)$ ($\nu \ge 1$) with density $f_\nu(w) = (\sqrt{\nu}\,B(\frac{\nu}{2},\frac{1}{2}))^{-1}(1 + w^2/\nu)^{-(\nu+1)/2}$, standard integration gives $h(t_\nu) = \frac{\nu+1}{2}[\psi(\frac{\nu+1}{2}) - \psi(\frac{\nu}{2})] + \log(\sqrt{\nu}\,B(\frac{\nu}{2},\frac{1}{2}))$, where $\psi = \Gamma'/\Gamma$. The score $S(w) = -(\nu+1)w/(\nu + w^2)$ is odd and maps $(0,\infty)$ two-to-one onto $(0, S_{\max}]$ with $S_{\max} = (\nu+1)/(2\sqrt{\nu})$. Substituting $w = \sqrt{\nu}\tan\varphi$ ($\varphi \in (0, \pi/2)$) gives $S(w) = -S_{\max}\sin(2\varphi)$ and density $p_\varphi(\varphi) = 2(\cos\varphi)^{\nu-1}/B(\frac{\nu}{2},\frac{1}{2})$ for $|\varphi|$ on $(0,\pi/2)$. Setting $\alpha = 2\varphi \in (0,\pi/2)$ so that $|s| = S_{\max}\sin\alpha$ has preimages $\varphi_1 = \alpha/2$ and $\varphi_2 = \frac{\pi}{2} - \alpha/2$ with $|\dif s/\dif\varphi| = 2S_{\max}\cos\alpha$, the even density $g_\nu(s)$ of $S(t_\nu)$ satisfies
+\[
+  g_\nu(S_{\max}\sin\alpha)\,S_{\max}\cos\alpha
+  \;=\; \tilde{g}_\nu(\alpha)
+  \;:=\; \frac{\cos^{\nu-1}(\alpha/2) + \sin^{\nu-1}(\alpha/2)}{2\,B(\frac{\nu}{2}, \frac{1}{2})},
+\]
+yielding the singularity-free integral formula
+\begin{equation}\label{eq:student-trig}
+  h\bigl(S(t_\nu)\bigr) \;=\; -2\int_0^{\pi/2} \tilde{g}_\nu(\alpha)\,\log\!\left(\frac{\tilde{g}_\nu(\alpha)}{S_{\max}\cos\alpha}\right)\dif\alpha.
+\end{equation}
+For rigorous FLINT-Arb certification (\texttt{verify\_zero\_float.py}, Cert~6), we integrate \eqref{eq:student-trig} on $[\delta, \frac{\pi}{2}-\delta]$ ($\delta = \frac{\pi}{2}\cdot 10^{-4}$), bound the left endpoint $[0,\delta]$ via monotonicity of $\cos^{\nu-1}(\alpha/2)$ and $\sin^{\nu-1}(\alpha/2)$, and bound the right endpoint $[\frac{\pi}{2}-\delta, \frac{\pi}{2}]$ using $\frac{2u}{\pi} \le \sin u \le u$ on $(0,\delta]$ (so $\int_0^\delta \log\sin u\dif u \in [\delta(\log\frac{2\delta}{\pi}-1), \delta(\log\delta - 1)]$). This certifies $P(t_{11/10}) \in [1.046 \pm 4\times 10^{-4}] > 1$, $P(t_{23/20}) \in [0.942 \pm 5\times 10^{-4}] < 1$, $P(t_2) \in [0.4211 \pm 3\times 10^{-5}] < 1$, and $P(t_3) \in [0.3914 \pm 3\times 10^{-5}] < 1$, while 50-digit \texttt{mpmath} locates $\nu_* = 1.1210247881671364\dots$. Every finite-variance Student-$t(\nu)$ ($\nu > 2$) has $\E[W^2] = \nu/(\nu-2) < \infty$, $J(W) = (\nu+1)/(\nu+3) < \infty$, and $P(t_\nu) < 1$ (since $P(t_\nu)$ attains its minimum near $\nu \approx 2.6$ and increases strictly to $1$ as $\nu \to \infty$, matching the asymptotic Gaussian limit $1 - O(\nu^{-2})$), so Theorem~\ref{thm:obstruction}(c) refutes \eqref{eq:SEPI} for all $\nu > 2$.
+
+\medskip
+\noindent\textbf{Part (c).} For the symmetric Gaussian mixture $W_d = \frac{1}{2}\mathcal{N}(-d,1) + \frac{1}{2}\mathcal{N}(d,1)$, the density is $f_d(w) = (2\pi)^{-1/2}e^{-(w^2+d^2)/2}\cosh(dw)$, with score $S_d(w) = -w + d\tanh(dw)$ and derivative $S_d'(w) = -1 + d^2\operatorname{sech}^2(dw)$. Hence $W_d$ is log-concave ($S_d' \le 0$ everywhere) if and only if $d \le 1$, where $S_d$ is monotone and $h(S_d(W_d)) = h(W_d) + \E[\log(1 - d^2\operatorname{sech}^2(dW_d))]$. At the log-concavity boundary $d = 1$, $1 - \operatorname{sech}^2(w) = \tanh^2(w)$ gives $P(W_1) = 0.38150356135\dots < 1$. For $d > 1$, $S_d$ has three preimages on $(-S_m, S_m)$ ($S_m = \sqrt{d^2-1} - d^{-1}\operatorname{arcosh} d$) and one preimage on $|s| > S_m$; high-precision preimage summation gives $P(W_{1.45}) \approx 0.91966 < 1 < 1.02240 \approx P(W_{1.50})$ and critical separation $d_* = 1.494630495\dots$. Since $W_d$ has finite moments of all orders and finite Fisher information for every $d > 0$, Theorem~\ref{thm:obstruction}(c) proves that $W_d$ violates \eqref{eq:SEPI} for all $d \in (0, d_*)$. Finally, as $d \to \infty$, $h(W_d) = \frac{1}{2}\log(2\pi e) + \log 2 + o(1)$ while $S_d(W_d) \Rightarrow \mathcal{N}(0,1)$ with $h(S_d(W_d)) \to \frac{1}{2}\log(2\pi e)$, yielding $\lim_{d\to\infty} P(W_d) = 4$.
+\end{proof}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_score_santalo.pdf}
+  \caption{Normalized score-entropy product $P(W) = N(W)\,N(S(W))$ across parametric families. (a)~Log-concave densities obey the Score-Entropy Santal\'o upper bound $P(W) \le 1$ (Theorem~\ref{thm:santalo}), with unique equality at the Gaussian ($p=2$). (b)~Non-log-concave Student-$t(\nu)$ densities cross $P = 1$ at $\nu_* \approx 1.1210$, linking the Cauchy law $P = \pi^2/e^2$ by exact reciprocal duality to the logistic law $P = e^2/\pi^2$ while refuting Courtade's Strong EPI for every finite-variance $\nu > 2$.}
+  \label{fig:santalo}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_witnesses.pdf}
+  \caption{Certified violations of Courtade's Strong EPI~\eqref{eq:SEPI} (valid across all dimensions $n \ge 1$ by tensorization). (a)~Laplace noise $W \sim \Lap(1)$ with $X \sim \mathcal{N}(0,\sigma^2)$ and $V = \sgn(X+W)$ exhibits a negative scaled gap approaching $-\pi e / 2$ as $\sigma \to 0^+$, in sharp contrast to the Gaussian positive control $W \sim \mathcal{N}(0,1)$. (b)~Uniform cube $K$-bin ramp witness at $\varepsilon = 0.1$, with exact pure-$\Q$ and FLINT-Arb certified points at $K = 100$ and $K = 1000$.}
+  \label{fig:witnesses}
+\end{figure}
+
+\section{Five-Layer Independent Verification and Reproducibility}
+
+To ensure complete transparency and machine-checkable auditability, all computational certificates and formal algebraic proofs are publicly archived under the MIT license at
+\begin{center}
+  \url{https://github.com/lluiseriksson/courtade-strong-epi-rigidity}
+\end{center}
+with automated GitHub Actions continuous integration covering four code layers alongside this manuscript:
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \caption{Certified numerical summary across Layer~1 (zero-float pure-$\Q$ / FLINT-Arb) and Layer~2 (50-digit \texttt{mpmath}). Gaps for witnesses are reported in raw entropy power units $(2\pi e)\,N(\cdot)$ and lift identically to all $n \ge 1$.}
+  \label{tab:summary}
+  \smallskip
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Target / Quantity & Layer~1 Enclosure (AST $(0,0,0)$) & Layer~2 (50-dps) & Verdict \\
+    \midrule
+    Uniform Cube ($\varepsilon=\frac{1}{10}, K=100$) & $\ge 0.00356479145666$ (pure $\Q$) & $+0.00356479145666$ & Violates SEPI \\
+    Uniform Cube ($\varepsilon=\frac{1}{10}, K=1000$) & $[0.004345929643 \pm 10^{-47}]$ (Arb) & $+0.00434592964318$ & Violates SEPI \\
+    Laplace+Gauss ($\sigma=\frac{1}{10}$) & $[0.0223860 \pm 2.5\times 10^{-8}]$ (Arb) & $+0.02238599591418$ & Violates SEPI \\
+    Laplace+Gauss ($\sigma=\frac{1}{5}$) & $[0.0350990 \pm 5.1\times 10^{-8}]$ (Arb) & $+0.03509896956729$ & Violates SEPI \\
+    Exponential ($\varepsilon=\frac{1}{10}, M=200$) & $[0.002304 \pm 4.2\times 10^{-7}]$ (Arb) & $+0.00230434242868$ & Violates SEPI \\
+    Logistic $P = e^2/\pi^2$ & $\le 0.748667909943 < 1$ ($\Q$/Arb) & $0.74866790994329$ & $P < 1$ \\
+    Cauchy $P = \pi^2/e^2$ & $[1.335705707055 \pm 10^{-49}] > 1$ & $1.33570570705475$ & $P > 1$ \\
+    Student-$t$ ($\nu = \frac{11}{10},\frac{23}{20},3$) & $1.046 > 1 > 0.942 > 0.3914$ & $\nu_* = 1.121024788167$ & $\nu > 2$ fails \\
+    Gaussian control ($\sigma = \frac{1}{10}$) & Positive control (\texttt{pytest}) & $\mathrm{LHS}-\mathrm{RHS} > 0$ & Holds \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Zero-Float Exact-$\Q$ and FLINT-Arb Certificates} (\texttt{verify/verify\_zero\_float.py}): Passes an internal AST audit with $(0, 0, 0)$ (zero floating-point literals, zero \texttt{math}, \texttt{numpy}, \texttt{scipy}, or \texttt{mpmath} imports, and zero \texttt{float()} calls). Implements pure-$\Q$ rational bounds for $\log$ and $\exp$ with explicit $|y| < 1$ assertions and exact geometric/Taylor remainders certifying Logistic vs.\ Cauchy ($e^2/\pi^2 < 3/4 < 1$) and the Uniform Cube witness ($\varepsilon = 1/10, K = 100$), plus FLINT-Arb/Acb enclosures incorporating the exact analytic tail and endpoint bounds \eqref{eq:lap-tail1}, \eqref{eq:lap-tail2}, and Theorem~\ref{thm:nonlc}(b).
+  \item \textbf{50-Digit Independent High-Precision Cross-Check} (\texttt{verify/hp\_check.py}): Independently evaluates all witnesses, the Laplace asymptotic ratio $-\pi e/2$, the Gaussian positive control, and the critical thresholds $\nu_*$ and $d_*$ at 50+ decimal digits in \texttt{mpmath} (\texttt{HP\_ALL\_PASS}).
+  \item \textbf{Adversarial Test Suite} (\texttt{tests/test\_sepi.py}): Runs under \texttt{pytest -W error} (8/8 tests passing), verifying AST $(0,0,0)$ hygiene, rational enclosure bracketing, exact all-$n$ tensorization and affine invariance, exact Fenchel-Young and three-term Santal\'o deficit identities on the logistic law, Gaussian positive controls, and Cauchy negative controls.
+  \item \textbf{Pure \texttt{Init}-Only Lean~4.36.0 Formalization} (\texttt{lean/CourtadeSEPI/Basic.lean} and \texttt{lean/AuditAxioms.lean}): Compiles with \texttt{-DwarningAsError=true}, zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and axioms strictly contained in $\{\texttt{propext}, \texttt{Quot.sound}\}$ (zero \texttt{Classical.choice}). We emphasize clearly the scope of formalization: Lean formalizes the exact finite combinatorial identities (probability conservation $\sum_{j=0}^{K-1}(2j+1) = K^2$ and full-bin count $2\sum_{m=0}^{K-1} m = K(K-1)$ for all $K$), central-bin cancellation, the constructive three-term Santal\'o deficit and Gaussian rigidity sandwich, Laplace saturation and leading-term negativity, Logistic-Cauchy reciprocal duality and $e^2/\pi^2 < 3/4 < 1 < 4/3 < \pi^2/e^2$, all-$n$ tensorization and affine cancellation, Bernoulli's boundary-shell bound $1 - (1-\varepsilon)^n \le n\varepsilon$ for all $n \in \N$, and the cleared-denominator witness margin inequalities, while the analytic measure-theoretic steps of Theorems~\ref{thm:obstruction} and~\ref{thm:santalo} are proved in full detail in Sections~3 to~5.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{AKM2004}
+S.\ Artstein, B.\ Klartag, and V.\ Milman,
+\emph{The Santal\'o point of a function, and a functional form of the Santal\'o inequality},
+Mathematika \textbf{51} (2004), 33 to 48.
+
+\bibitem{AKSW2012}
+S.\ Artstein-Avidan, B.\ Klartag, C.\ Sch\"utt, and E.\ M.\ Werner,
+\emph{Functional affine-isoperimetry and an inverse logarithmic Sobolev inequality},
+J.\ Funct.\ Anal.\ \textbf{262}(9) (2012), 4181 to 4204.
+
+\bibitem{Ball1988}
+K.\ Ball,
+\emph{Isometric problems in $\ell_p$ and sections of convex sets},
+Ph.D.\ thesis, University of Cambridge (1986).
+
+\bibitem{Barron1986}
+A.\ R.\ Barron,
+\emph{Entropy and the central limit theorem},
+Ann.\ Probab.\ \textbf{14}(1) (1986), 336 to 342.
+
+\bibitem{Carlen1991}
+E.\ A.\ Carlen,
+\emph{Superadditivity of Fisher's information and logarithmic Sobolev inequalities},
+J.\ Funct.\ Anal.\ \textbf{101}(1) (1991), 194 to 211.
+
+\bibitem{Costa1985}
+M.\ H.\ M.\ Costa,
+\emph{A new entropy power inequality},
+IEEE Trans.\ Inf.\ Theory \textbf{31}(6) (1985), 751 to 760.
+
+\bibitem{Courtade2018}
+T.\ A.\ Courtade,
+\emph{A strong entropy power inequality},
+IEEE Trans.\ Inf.\ Theory \textbf{64}(4) (2018), 2173 to 2192 (arXiv:1602.03033, Feb.\ 2016).
+
+\bibitem{CourtadeHanWu2018}
+T.\ A.\ Courtade, Y.\ Han, and J.\ Wu,
+\emph{Counterexample to the vector generalization of Costa's entropy power inequality, and partial resolution},
+IEEE Trans.\ Inf.\ Theory \textbf{64}(11) (2018), 7084 to 7090.
+
+\bibitem{FradeliziMeyer2007}
+M.\ Fradelizi and M.\ Meyer,
+\emph{Some functional forms of Blaschke-Santal\'o inequality},
+Math.\ Z.\ \textbf{256}(2) (2007), 379 to 395.
+
+\bibitem{Lehec2009}
+J.\ Lehec,
+\emph{A direct proof of the functional Santal\'o inequality},
+C.\ R.\ Math.\ Acad.\ Sci.\ Paris \textbf{347}(1/2) (2009), 55 to 58.
+
+\bibitem{Madiman2008}
+M.\ Madiman,
+\emph{On the entropy of sums},
+Proc.\ IEEE Information Theory Workshop (ITW), Porto (2008), 303 to 307.
+
+\bibitem{Shannon1948}
+C.\ E.\ Shannon,
+\emph{A mathematical theory of communication},
+Bell Syst.\ Tech.\ J.\ \textbf{27} (1948), 379 to 423 and 623 to 656.
+
+\bibitem{Stam1959}
+A.\ J.\ Stam,
+\emph{Some inequalities satisfied by the quantities of information of Fisher and Shannon},
+Inf.\ Control \textbf{2}(2) (1959), 101 to 112.
+
+\end{thebibliography}
+
+\end{document}
