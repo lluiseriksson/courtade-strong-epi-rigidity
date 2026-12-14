@@ -1,8 +1,8 @@
-# Refutation and Gaussian Rigidity for Courtade's Strong Entropy Power Inequality
+# Negative Resolution and Gaussian Rigidity for Courtade's Strong Entropy Power Inequality
 
 Companion five-layer verification repository for the manuscript:
 
-> **Refutation and Gaussian Rigidity for Courtade's Strong Entropy Power Inequality**
+> **Negative Resolution and Gaussian Rigidity for Courtade's Strong Entropy Power Inequality**
 > Lluis Eriksson (December 2026)
 
 Resolving the open problem posed by T. A. Courtade (*A Strong Entropy Power Inequality*, arXiv:1602.03033, Section I following Theorem 2; *IEEE Trans. Inf. Theory* **64**(4), 2173 to 2192, 2018) across all dimensions $n \ge 1$.
